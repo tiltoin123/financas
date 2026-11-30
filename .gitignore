@@ -1,6 +1,6 @@
 # Composer
 /vendor/
-/composer.lock
+/.phpunit.cache/
 
 # Logs e cache
 *.log
@@ -22,3 +22,7 @@
 Thumbs.db
 *.zip
 *.json
+
+# Arquivos de configuração versionados
+!/composer.json
+.clinerules

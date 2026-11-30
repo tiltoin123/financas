@@ -1,0 +1,16 @@
+{
+    "name": "financas/financas",
+    "description": "Aplicação de controle financeiro pessoal",
+    "type": "project",
+    "license": "proprietary",
+    "require-dev": {
+        "phpunit/phpunit": "^13.4"
+    },
+    "scripts": {
+        "test": "php -d phar.require_hash=1 tools/phpunit.phar",
+        "test:unit": "php -d phar.require_hash=1 tools/phpunit.phar --testsuite unit"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
