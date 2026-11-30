@@ -13,7 +13,7 @@
         <div class="campo">
             <label for="email">
                 Email
-                <input id="email" type="email" name="email">
+                <input id="email" type="email" name="email" value="<?= htmlspecialchars((string) ($_GET['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
             </label>
         </div>
         <div class="campo">
@@ -23,6 +23,8 @@
             </label>
         </div>
         <button id="logar" type="button">Entrar</button>
+        <button id="reenviar-validacao" type="button">Reenviar validação de e-mail</button>
+        <p id="mensagem-validacao" role="status" hidden></p>
         <div id="cadastro">
             <p>Ainda não tem conta?</p>
             <a id="cadastrar" href="../cadastro/index.php">Cadastre-se</a>

@@ -1,6 +1,5 @@
 <?php
 
-use Models\Usuario;
 use Services\Aut;
 
 require_once "../../core/bootstrap.php";
@@ -32,9 +31,8 @@ try {
         $ret['message'] = 'Usuário já está logado.';
     }
 } catch (Throwable $e) {
-    Functions::dd($e);
-    error_log($e);
-    $ret = ['success' => false, 'erro' => true, 'mensagem' => $e->getMessage()];
+    error_log($e->getMessage());
+    $ret = ['success' => false, 'error' => true, 'message' => 'Não foi possível realizar o login.'];
 }
 
 Functions::printJson($ret);

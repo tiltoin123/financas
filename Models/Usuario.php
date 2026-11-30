@@ -3,32 +3,41 @@
 namespace Models;
 
 use Core\Db;
-use Functions;
 use DateTimeImmutable;
-use InvalidArgumentException;
-use PDOException;
-use DomainException;
 use Throwable;
 
 class Usuario
 {
+    public const STATUS_PENDENTE = 0;
+    public const STATUS_ATIVO = 1;
+    public const STATUS_BLOQUEADO = 2;
+    public const STATUS_INATIVO = 3;
 
     public ?int $id;
     private string $nome;
     private string $email;
     private ?string $senha;
+    private int $status;
+    private ?string $emailTokenHash;
+    private ?DateTimeImmutable $emailTokenExpiracao;
 
     public function __construct(
         ?int $id,
         string $nome,
         string $email,
         string $senha,
-        bool $senhaHash = false
+        bool $senhaHash = false,
+        int $status = self::STATUS_ATIVO,
+        ?string $emailTokenHash = null,
+        ?DateTimeImmutable $emailTokenExpiracao = null
     ) {
         $this->id = $id;
         $this->setNome($nome);
         $this->setEmail($email);
         $this->setSenha($senha, $senhaHash);
+        $this->setStatus($status);
+        $this->emailTokenHash = $emailTokenHash;
+        $this->emailTokenExpiracao = $emailTokenExpiracao;
     }
 
     public function setNome(string $nome): void
@@ -64,6 +73,35 @@ class Usuario
     public function getEmail(): string
     {
         return $this->email;
+    }
+
+    public function getStatus(): int
+    {
+        return $this->status;
+    }
+
+    public function setStatus(int $status): void
+    {
+        if (!in_array($status, [
+            self::STATUS_PENDENTE,
+            self::STATUS_ATIVO,
+            self::STATUS_BLOQUEADO,
+            self::STATUS_INATIVO,
+        ], true)) {
+            throw new \InvalidArgumentException('Status de usuário inválido.');
+        }
+
+        $this->status = $status;
+    }
+
+    public function getEmailTokenHash(): ?string
+    {
+        return $this->emailTokenHash;
+    }
+
+    public function getEmailTokenExpiracao(): ?DateTimeImmutable
+    {
+        return $this->emailTokenExpiracao;
     }
 
     private function validarSenha(string $senha): void
@@ -103,7 +141,7 @@ class Usuario
     {
         $db = Db::con();
 
-        $sql = "SELECT id, nome, email, senha 
+        $sql = "SELECT id, nome, email, senha, email_token_hash, email_token_expiracao, status
                 FROM usuarios 
                 WHERE email = :email 
                 LIMIT 1";
@@ -117,20 +155,14 @@ class Usuario
             return null;
         }
 
-        return new self(
-            (int) $data['id'],
-            $data['nome'],
-            $data['email'],
-            $data['senha'],
-            true
-        );
+        return self::deLinha($data);
     }
 
     public static function buscarPorId(int $id): ?self
     {
         $db = Db::con();
 
-        $sql = "SELECT id, nome, email, senha 
+        $sql = "SELECT id, nome, email, senha, email_token_hash, email_token_expiracao, status
                 FROM usuarios 
                 WHERE id = :id 
                 LIMIT 1";
@@ -146,13 +178,26 @@ class Usuario
             return null;
         }
 
-        return new self(
-            (int) $data['id'],
-            $data['nome'],
-            $data['email'],
-            $data['senha'],
-            true
+        return self::deLinha($data);
+    }
+
+    public static function buscarPorTokenEmail(string $tokenHash): ?self
+    {
+        if (!preg_match('/^[a-f0-9]{64}$/', $tokenHash)) {
+            return null;
+        }
+
+        $stmt = Db::con()->prepare(
+            'SELECT id, nome, email, senha, email_token_hash, email_token_expiracao, status
+             FROM usuarios
+             WHERE email_token_hash = :token_hash
+               AND email_token_expiracao IS NOT NULL
+             LIMIT 1'
         );
+        $stmt->execute([':token_hash' => $tokenHash]);
+        $data = $stmt->fetch();
+
+        return $data ? self::deLinha($data) : null;
     }
 
     public function verificarSenha(string $senha): bool
@@ -171,15 +216,20 @@ class Usuario
         }
 
         try {
-            $sql = "INSERT INTO usuarios (nome, email, senha)
-                    VALUES (:nome, :email, :senha)";
+            $sql = "INSERT INTO usuarios
+                        (nome, email, senha, email_token_hash, email_token_expiracao, status)
+                    VALUES
+                        (:nome, :email, :senha, :email_token_hash, :email_token_expiracao, :status)";
 
             $stmt = $db->prepare($sql);
 
             $ok = $stmt->execute([
                 ':nome'  => $this->nome,
                 ':email' => $this->email,
-                ':senha' => $this->senha
+                ':senha' => $this->senha,
+                ':email_token_hash' => $this->emailTokenHash,
+                ':email_token_expiracao' => $this->emailTokenExpiracao?->format('Y-m-d H:i:s'),
+                ':status' => $this->status,
             ]);
 
             if (!$ok) {
@@ -214,7 +264,10 @@ class Usuario
         $sql = "UPDATE usuarios
             SET nome = :nome,
                 email = :email,
-                senha = :senha
+                senha = :senha,
+                email_token_hash = :email_token_hash,
+                email_token_expiracao = :email_token_expiracao,
+                status = :status
             WHERE id = :id";
 
         $stmt = $db->prepare($sql);
@@ -223,6 +276,9 @@ class Usuario
             ':nome'  => $this->nome,
             ':email' => $this->email,
             ':senha' => $this->senha,
+            ':email_token_hash' => $this->emailTokenHash,
+            ':email_token_expiracao' => $this->emailTokenExpiracao?->format('Y-m-d H:i:s'),
+            ':status' => $this->status,
             ':id'    => $this->id
         ]);
     }
@@ -234,5 +290,88 @@ class Usuario
         }
 
         return $this->atualizar();
+    }
+
+    public function definirTokenEmail(string $tokenHash, DateTimeImmutable $expiracao): void
+    {
+        if ($this->id === null) {
+            throw new \DomainException('O usuário precisa estar salvo antes de receber um token.');
+        }
+        if (!preg_match('/^[a-f0-9]{64}$/', $tokenHash)) {
+            throw new \InvalidArgumentException('Hash de token inválido.');
+        }
+
+        $stmt = Db::con()->prepare(
+            'UPDATE usuarios
+             SET email_token_hash = :token_hash,
+                 email_token_expiracao = :expiracao
+             WHERE id = :id AND status = :status'
+        );
+        $stmt->execute([
+            ':token_hash' => $tokenHash,
+            ':expiracao' => $expiracao->format('Y-m-d H:i:s'),
+            ':id' => $this->id,
+            ':status' => self::STATUS_PENDENTE,
+        ]);
+
+        if ($stmt->rowCount() !== 1) {
+            throw new \DomainException('Somente usuários pendentes podem receber token de validação.');
+        }
+
+        $this->emailTokenHash = $tokenHash;
+        $this->emailTokenExpiracao = $expiracao;
+    }
+
+    public function ativarPorToken(string $tokenHash, DateTimeImmutable $agora): bool
+    {
+        if ($this->id === null || $this->status !== self::STATUS_PENDENTE) {
+            return false;
+        }
+
+        $stmt = Db::con()->prepare(
+            'UPDATE usuarios
+             SET status = :ativo,
+                 email_token_hash = NULL,
+                 email_token_expiracao = NULL
+             WHERE id = :id
+               AND status = :pendente
+               AND email_token_hash = :token_hash
+               AND email_token_expiracao > :agora'
+        );
+        $stmt->execute([
+            ':ativo' => self::STATUS_ATIVO,
+            ':id' => $this->id,
+            ':pendente' => self::STATUS_PENDENTE,
+            ':token_hash' => $tokenHash,
+            ':agora' => $agora->format('Y-m-d H:i:s'),
+        ]);
+
+        if ($stmt->rowCount() !== 1) {
+            return false;
+        }
+
+        $this->status = self::STATUS_ATIVO;
+        $this->emailTokenHash = null;
+        $this->emailTokenExpiracao = null;
+
+        return true;
+    }
+
+    private static function deLinha(array $data): self
+    {
+        $expiracao = $data['email_token_expiracao'] !== null
+            ? new DateTimeImmutable($data['email_token_expiracao'])
+            : null;
+
+        return new self(
+            (int) $data['id'],
+            $data['nome'],
+            $data['email'],
+            $data['senha'],
+            true,
+            (int) $data['status'],
+            $data['email_token_hash'],
+            $expiracao
+        );
     }
 }

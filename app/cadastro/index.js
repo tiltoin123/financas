@@ -9,7 +9,7 @@ const cadastra = async () => {
     return
   }
 
-  if (document.querySelector('#senha').value.length < 6) {
+  if (document.querySelector('#senha').value.length < 8) {
     alert('A senha deve ter pelo menos 8 digitos.')
     return
   }
@@ -37,7 +37,7 @@ const cadastra = async () => {
 
     if (data.success) {
         alert(data.message);
-        window.location.href = '../login/index.php';
+        window.location.href = '../login/index.php?email=' + encodeURIComponent(email);
         return;
     }
 

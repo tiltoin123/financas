@@ -38,3 +38,33 @@ const loga = async () => {
 }
 
 document.querySelector('#logar').addEventListener('click', loga)
+
+const reenviarValidacao = async () => {
+  const email = document.querySelector('#email')?.value
+  const mensagem = document.querySelector('#mensagem-validacao')
+
+  if (!email) {
+    alert('Informe o e-mail da conta.')
+    return
+  }
+
+  try {
+    const response = await fetch('../cadastro/reenviar-validacao.php', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
+      },
+      body: JSON.stringify({ email })
+    })
+    const data = await response.json()
+
+    mensagem.textContent = data.message || 'Solicitação processada.'
+    mensagem.hidden = false
+  } catch (error) {
+    console.error(error)
+    alert('Erro ao solicitar um novo e-mail de validação.')
+  }
+}
+
+document.querySelector('#reenviar-validacao').addEventListener('click', reenviarValidacao)

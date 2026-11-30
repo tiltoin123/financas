@@ -2,7 +2,6 @@
 
 namespace Services;
 
-use Functions;
 use Models\Usuario;
 
 class Aut
@@ -18,7 +17,13 @@ class Aut
             return false;
         }
 
-        session_regenerate_id(true);
+        if ($usuario->getStatus() !== Usuario::STATUS_ATIVO) {
+            return false;
+        }
+
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
 
         $_SESSION['user_id'] = $usuario->id;
 
@@ -31,7 +36,13 @@ class Aut
             return null;
         }
 
-        return Usuario::buscarPorId($_SESSION['user_id']);
+        $usuario = Usuario::buscarPorId((int) $_SESSION['user_id']);
+        if ($usuario === null || $usuario->getStatus() !== Usuario::STATUS_ATIVO) {
+            unset($_SESSION['user_id']);
+            return null;
+        }
+
+        return $usuario;
     }
 
     public static function check(): bool

@@ -7,6 +7,9 @@
 *.cache
 *.tmp
 *.sql
+!/database/
+!/database/migrations/
+!/database/migrations/*.sql
 
 # Config local
 *.env

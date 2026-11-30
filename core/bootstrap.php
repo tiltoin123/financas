@@ -16,6 +16,7 @@ define(
 
 require_once RAIZ . 'core/Config.php';
 require_once RAIZ . 'core/Functions.php';
+require_once RAIZ . 'vendor/autoload.php';
 
 Config::loadDotEnv(RAIZ . '.env');
 
