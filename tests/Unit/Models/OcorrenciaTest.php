@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace Tests\Unit\Models;
 
 use InvalidArgumentException;
-use Models\Evento;
+use Models\Ocorrencia;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-final class EventoTest extends TestCase
+final class OcorrenciaTest extends TestCase
 {
     #[DataProvider('limitesMensais')]
     public function testCalculaLimitesDoMes(string $mes, array $esperado): void
     {
-        self::assertSame($esperado, Evento::limitesDoMes($mes));
+        self::assertSame($esperado, Ocorrencia::limitesDoMes($mes));
     }
 
     public static function limitesMensais(): array
@@ -33,7 +33,7 @@ final class EventoTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Mês inválido.');
 
-        Evento::limitesDoMes($mes);
+        Ocorrencia::limitesDoMes($mes);
     }
 
     public static function mesesInvalidos(): array
@@ -49,10 +49,10 @@ final class EventoTest extends TestCase
     #[DataProvider('valoresValidos')]
     public function testNormalizaValorESinal(string $tipo, string|int|float $valor, float $esperado): void
     {
-        $evento = new Evento(0, 1);
-        $evento->definirValor($tipo, $valor);
+        $ocorrencia = new Ocorrencia(0, 1);
+        $ocorrencia->definirValor($tipo, $valor);
 
-        self::assertSame($esperado, $evento->valor);
+        self::assertSame($esperado, $ocorrencia->valor);
     }
 
     public static function valoresValidos(): array
@@ -65,31 +65,31 @@ final class EventoTest extends TestCase
 
     public function testNormalizaNomeEDescricao(): void
     {
-        $evento = new Evento(0, 3);
-        $evento->nome = '  Aluguel  ';
-        $evento->descricao = '   ';
-        $evento->data = '2026-11-30';
+        $ocorrencia = new Ocorrencia(0, 3);
+        $ocorrencia->nome = '  Aluguel  ';
+        $ocorrencia->descricao = '   ';
+        $ocorrencia->data = '2026-11-30';
 
-        self::assertSame('Aluguel', $evento->nome);
-        self::assertNull($evento->descricao);
-        self::assertSame('2026-11-30', $evento->data);
-        self::assertSame(3, $evento->usuarioId);
+        self::assertSame('Aluguel', $ocorrencia->nome);
+        self::assertNull($ocorrencia->descricao);
+        self::assertSame('2026-11-30', $ocorrencia->data);
+        self::assertSame(3, $ocorrencia->usuarioId);
     }
 
     public function testRejeitaDataInexistente(): void
     {
-        $evento = new Evento(0, 1);
+        $ocorrencia = new Ocorrencia(0, 1);
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Data inválida.');
-        $evento->data = '2026-02-31';
+        $ocorrencia->data = '2026-02-31';
     }
 
     public function testRejeitaDescricaoAcimaDoLimite(): void
     {
-        $evento = new Evento(0, 1);
+        $ocorrencia = new Ocorrencia(0, 1);
 
         $this->expectException(InvalidArgumentException::class);
-        $evento->descricao = str_repeat('a', 256);
+        $ocorrencia->descricao = str_repeat('a', 256);
     }
 }

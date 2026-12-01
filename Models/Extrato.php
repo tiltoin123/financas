@@ -9,8 +9,8 @@ class Extrato
 {
     /**
      * Tudo que o painel mostra de um mês ('YYYY-MM').
-     * Mês fechado: lê os eventos materializados.
-     * Mês aberto: calcula as ocorrências a partir das recorrências (nada é gravado).
+     * Mês fechado: lê as ocorrências materializadas.
+     * Mês aberto: calcula as ocorrências a partir dos lançamentos (nada é gravado).
      */
     public static function doMes(int $usuarioId, string $anoMes): array
     {
@@ -20,22 +20,22 @@ class Extrato
 
         $hoje = (new DateTimeImmutable('today'))->format('Y-m-d');
         $fechado = SaldoMensal::buscarPorMes($usuarioId, $anoMes)?->fechado === true;
-        $recorrencias = Recorrencia::listarPorUsuario($usuarioId);
+        $definicoes = Lancamento::listarPorUsuario($usuarioId);
 
         $nomesCategoria = [];
         foreach (Categoria::listarPorUsuario($usuarioId) as $c) {
             $nomesCategoria[$c->id] = $c->nome;
         }
 
-        // Linhas brutas: eventos (mês fechado) ou ocorrências calculadas (mês aberto)
+        // Linhas brutas: ocorrências materializadas ou calculadas a partir dos lançamentos.
         $brutos = [];
 
         if ($fechado) {
-            foreach (Evento::listarPorMes($usuarioId, $anoMes) as $e) {
+            foreach (Ocorrencia::listarPorMes($usuarioId, $anoMes) as $e) {
                 $brutos[] = [
-                    'origem' => 'evento',
-                    'eventoId' => $e->id,
-                    'recorrenciaId' => $e->recorrenciaId,
+                    'origem' => 'ocorrencia',
+                    'ocorrenciaId' => $e->id,
+                    'lancamentoId' => $e->lancamentoId,
                     'nome' => $e->nome,
                     'descricao' => $e->descricao,
                     'valor' => $e->valor,
@@ -44,22 +44,22 @@ class Extrato
                 ];
             }
         } else {
-            foreach ($recorrencias as $r) {
-                $data = $r->dataNoMes($anoMes);
+            foreach ($definicoes as $lancamento) {
+                $data = $lancamento->dataNoMes($anoMes);
 
                 if ($data === null) {
                     continue;
                 }
 
                 $brutos[] = [
-                    'origem' => 'recorrencia',
-                    'eventoId' => null,
-                    'recorrenciaId' => $r->id,
-                    'nome' => $r->nome,
-                    'descricao' => $r->descricao,
-                    'valor' => $r->valor,
+                    'origem' => 'lancamento',
+                    'ocorrenciaId' => null,
+                    'lancamentoId' => $lancamento->id,
+                    'nome' => $lancamento->nome,
+                    'descricao' => $lancamento->descricao,
+                    'valor' => $lancamento->valor,
                     'data' => $data,
-                    'categoriaId' => $r->categoriaId,
+                    'categoriaId' => $lancamento->categoriaId,
                 ];
             }
 
@@ -87,10 +87,10 @@ class Extrato
             $lancamentos[] = $l;
         }
 
-        // Limites da navegação: do mais antigo entre a janela e a primeira recorrência até o fim da janela
+        // Limites da navegação: do mais antigo entre a janela e o primeiro lançamento até o fim da janela.
         $minimo = Hardcap::inicioJanela();
-        foreach ($recorrencias as $r) {
-            $minimo = min($minimo, substr($r->dataInicio, 0, 7));
+        foreach ($definicoes as $lancamento) {
+            $minimo = min($minimo, substr($lancamento->dataInicio, 0, 7));
         }
 
         return [

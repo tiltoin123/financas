@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Integration\Services;
 
 use Core\EmailException;
+use Core\Usuario;
 use DateTimeImmutable;
-use Models\Usuario;
 use PHPUnit\Framework\TestCase;
 use Services\Aut;
 use Services\LimiteReenvioEmailException;

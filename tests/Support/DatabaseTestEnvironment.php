@@ -76,9 +76,15 @@ final class DatabaseTestEnvironment
                 id INT NOT NULL AUTO_INCREMENT,
                 nome VARCHAR(100) NOT NULL,
                 email VARCHAR(100) NOT NULL,
+                email_pendente VARCHAR(100) NULL,
                 senha VARCHAR(255) NOT NULL,
                 email_token_hash CHAR(64) NULL,
                 email_token_expiracao DATETIME NULL,
+                email_alteracao_token_atual_hash CHAR(64) NULL,
+                email_alteracao_token_novo_hash CHAR(64) NULL,
+                email_alteracao_atual_confirmado_em DATETIME NULL,
+                email_alteracao_novo_confirmado_em DATETIME NULL,
+                email_alteracao_expiracao DATETIME NULL,
                 senha_reset_token_hash CHAR(64) NULL,
                 senha_reset_token_expiracao DATETIME NULL,
                 status TINYINT UNSIGNED NOT NULL DEFAULT 1,
@@ -86,6 +92,8 @@ final class DatabaseTestEnvironment
                 PRIMARY KEY (id),
                 UNIQUE KEY email (email),
                 KEY idx_usuarios_email_token_hash (email_token_hash),
+                KEY idx_usuarios_email_alteracao_token_atual (email_alteracao_token_atual_hash),
+                KEY idx_usuarios_email_alteracao_token_novo (email_alteracao_token_novo_hash),
                 KEY idx_usuarios_senha_reset_token_hash (senha_reset_token_hash)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci'
         );
@@ -96,6 +104,12 @@ final class DatabaseTestEnvironment
         $this->pdo->exec((string) file_get_contents(
             TEST_ROOT . '/database/migrations/20261201_redefinicao_senha.sql'
         ));
+        $this->pdo->exec((string) file_get_contents(
+            TEST_ROOT . '/database/migrations/20261201_perfil_usuario.sql'
+        ));
+
+        // Garante isolamento mesmo quando uma execução anterior foi interrompida antes do tearDown().
+        $this->pdo->exec('DELETE FROM usuarios');
 
         $db = new ReflectionClass(Db::class);
         $db->getProperty('instance')->setValue(null, $this->pdo);
@@ -109,6 +123,8 @@ final class DatabaseTestEnvironment
             'EMAIL_VALIDATION_RESEND_INTERVAL_SECONDS' => '300',
             'PASSWORD_RESET_TTL_MINUTES' => '30',
             'PASSWORD_RESET_RESEND_INTERVAL_SECONDS' => '300',
+            'EMAIL_CHANGE_TTL_MINUTES' => '30',
+            'EMAIL_CHANGE_RESEND_INTERVAL_SECONDS' => '300',
         ]);
 
         $_SESSION = [];

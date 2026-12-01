@@ -7,10 +7,10 @@ const atualizarCampoFim = () => {
   document.querySelector('#linha-data-fim').hidden = !mensal
 }
 
-// Sem r = nova recorrência; com r (dataset do botão Editar) = edição
+// Sem r = novo lançamento; com r (dataset do botão Editar) = edição.
 const abrirModal = (r = null) => {
 
-  document.querySelector('#modal-titulo').textContent = r ? 'Editar recorrência' : 'Nova recorrência'
+  document.querySelector('#modal-titulo').textContent = r ? 'Editar lançamento' : 'Novo lançamento'
   document.querySelector('#aviso-edicao').hidden = !r
 
   document.querySelector('#id').value = r?.id ?? ''
@@ -32,7 +32,7 @@ const abrirModal = (r = null) => {
 // O servidor valida tudo de novo na classe: aqui é só para avisar quem digita sem esperar a resposta.
 const formularioValido = () => {
 
-  // Recorrência única ignora a data final
+  // Lançamento único ignora a data final.
   if (document.querySelector('#periodicidade').value === 'unica') {
     document.querySelector('#data_fim').value = ''
   }
@@ -95,7 +95,7 @@ const salvar = () => {
 
 const excluir = (id) => {
 
-  if (!confirm('Apagar esta recorrência?')) {
+  if (!confirm('Apagar este lançamento?')) {
     return
   }
 

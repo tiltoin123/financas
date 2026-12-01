@@ -2,7 +2,7 @@
 
 require_once "../../core/bootstrap.php";
 
-use Models\Recorrencia;
+use Models\Ocorrencia;
 use Services\Aut;
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -26,32 +26,30 @@ if (!is_array($dados)) {
 $campo = fn(string $nome): string => is_scalar($dados[$nome] ?? null) ? trim((string) $dados[$nome]) : '';
 
 try {
-    // 0 = recorrência nova; qualquer outro valor precisa ser um inteiro positivo
+    // O id precisa ser um inteiro; se não for de uma ocorrência do usuário logado, o construtor lança exceção.
+    // Ocorrência nova (id 0) não nasce por aqui: salvar() recusa por falta de lançamento de origem.
     $id = filter_var($dados['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
 
     if ($id === false) {
-        throw new InvalidArgumentException('Recorrência inválida.');
+        throw new InvalidArgumentException('Lançamento inválido.');
     }
 
-    // 0 devolve uma recorrência nova; um id que não seja do usuário logado lança exceção
-    $recorrencia = new Recorrencia($id, $usuario->id);
+    $ocorrencia = new Ocorrencia($id, $usuario->id);
 
     // Cada atribuição é validada pela própria classe
-    $recorrencia->nome          = $campo('nome');
-    $recorrencia->descricao     = $campo('descricao');
-    $recorrencia->categoriaId   = $campo('categoria_id') !== '' ? (int) $campo('categoria_id') : null;
-    $recorrencia->periodicidade = $campo('periodicidade');
-    $recorrencia->dataInicio    = $campo('data_inicio');
-    $recorrencia->dataFim       = $campo('data_fim') !== '' ? $campo('data_fim') : null;
-    $recorrencia->definirValor($campo('tipo'), $campo('valor'));
+    $ocorrencia->nome        = $campo('nome');
+    $ocorrencia->descricao   = $campo('descricao');
+    $ocorrencia->categoriaId = $campo('categoria_id') !== '' ? (int) $campo('categoria_id') : null;
+    $ocorrencia->data        = $campo('data');
+    $ocorrencia->definirValor($campo('tipo'), $campo('valor'));
 
-    $recorrencia->salvar();
+    // Hardcap, data em mês fechado e recálculo em cascata ficam dentro de salvar()
+    $ocorrencia->salvar();
 
-    Functions::printJson(['success' => true, 'message' => 'Recorrência salva.']);
+    Functions::printJson(['success' => true, 'message' => 'Lançamento salvo.']);
 } catch (InvalidArgumentException | DomainException $e) {
-    // Dado inválido, id que não é do usuário, mês fechado, fora do hardcap
     Functions::printJson(['success' => false, 'message' => $e->getMessage()]);
 } catch (Throwable $e) {
     error_log($e->getMessage());
-    Functions::printJson(['success' => false, 'message' => 'Erro ao salvar a recorrência.']);
+    Functions::printJson(['success' => false, 'message' => 'Erro ao salvar o lançamento.']);
 }

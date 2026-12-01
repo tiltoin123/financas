@@ -12,25 +12,25 @@ class Fechamento
     // ---------- Etapa 1: materializar ----------
 
     /**
-     * Gera as linhas de `eventos` do mês a partir das recorrências ativas.
-     * Idempotente: não duplica evento que já existe para a recorrência no mês.
-     * Retorna quantos eventos foram criados.
+     * Gera as linhas de `ocorrencias` do mês a partir dos lançamentos ativos.
+     * Idempotente: não duplica ocorrência que já existe para o lançamento no mês.
+     * Retorna quantas ocorrências foram criadas.
      */
     public static function materializar(int $usuarioId, string $anoMes): int
     {
         $criados = 0;
 
-        foreach (Recorrencia::listarPorUsuario($usuarioId) as $rec) {
-            $data = $rec->dataNoMes($anoMes);
+        foreach (Lancamento::listarPorUsuario($usuarioId) as $lancamento) {
+            $data = $lancamento->dataNoMes($anoMes);
 
             if ($data === null) {
                 continue;
             }
-            if (Evento::existeDaRecorrenciaNoMes($rec->id, $usuarioId, $anoMes)) {
+            if (Ocorrencia::existeDoLancamentoNoMes($lancamento->id, $usuarioId, $anoMes)) {
                 continue;
             }
 
-            Evento::deRecorrencia($rec, $data)->salvar();
+            Ocorrencia::deLancamento($lancamento, $data)->salvar();
             $criados++;
         }
 
@@ -41,7 +41,7 @@ class Fechamento
 
     /**
      * saldo_inicial = saldo_final do último mês fechado anterior (ou 0).
-     * saldo_final   = saldo_inicial + soma dos eventos do mês.
+     * saldo_final   = saldo_inicial + soma das ocorrências do mês.
      * Grava o snapshot como fechado (upsert, serve também pro recálculo).
      */
     public static function calcularSaldo(int $usuarioId, string $anoMes): SaldoMensal
@@ -49,7 +49,7 @@ class Fechamento
         $anterior = SaldoMensal::ultimoFechado($usuarioId, $anoMes);
 
         $saldoInicial = $anterior?->saldoFinal ?? 0.0;
-        $saldoFinal = round($saldoInicial + Evento::somarPorMes($usuarioId, $anoMes), 2);
+        $saldoFinal = round($saldoInicial + Ocorrencia::somarPorMes($usuarioId, $anoMes), 2);
 
         return SaldoMensal::gravar($usuarioId, $anoMes, $saldoInicial, $saldoFinal, true);
     }
@@ -106,7 +106,7 @@ class Fechamento
 
     /**
      * Recalcula, em ordem, todos os meses JÁ FECHADOS a partir de $anoMes (inclusive).
-     * Não materializa nada: eventos de mês fechado são fato, só os saldos são refeitos.
+     * Não materializa nada: ocorrências de mês fechado são fatos, só os saldos são refeitos.
      */
     public static function recalcularDesde(int $usuarioId, string $anoMes): void
     {
@@ -123,7 +123,7 @@ class Fechamento
 
     /**
      * Transação que aceita ser chamada dentro de outra (não abre duas).
-     * Pública porque o Evento também precisa gravar e recalcular de forma atômica.
+     * Pública porque a Ocorrencia também precisa gravar e recalcular de forma atômica.
      */
     public static function emTransacao(callable $fn): mixed
     {
@@ -146,13 +146,13 @@ class Fechamento
 
     // ---------- Internos ----------
 
-    /** Começo da cadeia: mês da recorrência mais antiga (ou o próprio alvo, se for anterior). */
+    /** Começo da cadeia: mês do lançamento mais antigo (ou o próprio alvo, se for anterior). */
     private static function primeiroMes(int $usuarioId, string $alvo): string
     {
         $primeiro = $alvo;
 
-        foreach (Recorrencia::listarPorUsuario($usuarioId) as $rec) {
-            $mes = substr($rec->dataInicio, 0, 7);
+        foreach (Lancamento::listarPorUsuario($usuarioId) as $lancamento) {
+            $mes = substr($lancamento->dataInicio, 0, 7);
             if ($mes < $primeiro) {
                 $primeiro = $mes;
             }

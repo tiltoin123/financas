@@ -79,7 +79,7 @@ button:active:not(:disabled) { transform: translateY(1px); }
 button:disabled { opacity: .4; cursor: not-allowed; }
 
 /* ação principal */
-#nova, #salvar, #evento-salvar, #fechar-mes {
+#nova, #salvar, #ocorrencia-salvar, #fechar-mes {
   color: var(--destaque-texto);
   background: var(--destaque);
   border-color: var(--destaque);

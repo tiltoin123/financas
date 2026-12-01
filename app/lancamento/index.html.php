@@ -1,6 +1,6 @@
 <?php
 
-/** @var Models\Recorrencia[] $recorrencias */
+/** @var Models\Lancamento[] $lancamentos */
 /** @var Models\Categoria[] $categorias */
 /** @var array<int, string> $nomesCategoria */
 
@@ -14,19 +14,19 @@ $dataBr = fn(?string $d): string => $d ? date('d/m/Y', strtotime($d)) : '—';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= htmlspecialchars(\Core\Csrf::token(), ENT_QUOTES, 'UTF-8') ?>">
-    <title>Recorrências</title>
+    <title>Lançamentos</title>
     <link rel="stylesheet" href="./index.css">
 </head>
 
 <body>
-    <h1>Recorrências</h1>
+    <h1>Lançamentos</h1>
 
     <p><a href="../home/index.php">Voltar</a></p>
 
-    <button type="button" id="nova">Nova recorrência</button>
+    <button type="button" id="nova">Novo lançamento</button>
 
-    <?php if (!$recorrencias): ?>
-        <p>Nenhuma recorrência cadastrada ainda.</p>
+    <?php if (!$lancamentos): ?>
+        <p>Nenhum lançamento cadastrado ainda.</p>
     <?php else: ?>
         <table>
             <thead>
@@ -42,7 +42,7 @@ $dataBr = fn(?string $d): string => $d ? date('d/m/Y', strtotime($d)) : '—';
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($recorrencias as $r): ?>
+                <?php foreach ($lancamentos as $r): ?>
                     <tr>
                         <td><?= $h($r->nome) ?></td>
                         <td><?= $r->valor < 0 ? 'Despesa' : 'Receita' ?></td>
@@ -73,7 +73,7 @@ $dataBr = fn(?string $d): string => $d ? date('d/m/Y', strtotime($d)) : '—';
     <?php endif; ?>
 
     <dialog id="modal" data-hoje="<?= date('Y-m-d') ?>">
-        <h2 id="modal-titulo">Nova recorrência</h2>
+        <h2 id="modal-titulo">Novo lançamento</h2>
 
         <p id="aviso-edicao" hidden>
             Mudanças em valor, nome e categoria valem só para os meses ainda não fechados.

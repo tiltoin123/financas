@@ -2,7 +2,7 @@
 
 require_once "../../core/bootstrap.php";
 
-use Models\Evento;
+use Models\Ocorrencia;
 use Services\Aut;
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -29,11 +29,11 @@ try {
         throw new InvalidArgumentException('Lançamento inválido.');
     }
 
-    // Se não for de um evento do usuário logado, o construtor lança exceção
-    $evento = new Evento($id, $usuario->id);
+    // Se não for uma ocorrência do usuário logado, o construtor lança exceção.
+    $ocorrencia = new Ocorrencia($id, $usuario->id);
 
     // Hardcap e recálculo em cascata ficam dentro de apagar()
-    if (!$evento->apagar()) {
+    if (!$ocorrencia->apagar()) {
         Functions::printJson(['success' => false, 'message' => 'Não foi possível apagar o lançamento.']);
         exit;
     }

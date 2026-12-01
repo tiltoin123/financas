@@ -2,7 +2,7 @@
 
 require_once "../../core/bootstrap.php";
 
-use Models\Evento;
+use Models\Lancamento;
 use Services\Aut;
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -26,28 +26,30 @@ if (!is_array($dados)) {
 $campo = fn(string $nome): string => is_scalar($dados[$nome] ?? null) ? trim((string) $dados[$nome]) : '';
 
 try {
-    // O id precisa ser um inteiro; se não for de um evento do usuário logado, o construtor lança exceção.
-    // Evento novo (id 0) não nasce por aqui: salvar() recusa por falta de recorrência de origem.
+    // 0 = lançamento novo; qualquer outro valor precisa ser um inteiro positivo.
     $id = filter_var($dados['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
 
     if ($id === false) {
         throw new InvalidArgumentException('Lançamento inválido.');
     }
 
-    $evento = new Evento($id, $usuario->id);
+    // 0 devolve um lançamento novo; um id que não seja do usuário logado lança exceção.
+    $lancamento = new Lancamento($id, $usuario->id);
 
     // Cada atribuição é validada pela própria classe
-    $evento->nome        = $campo('nome');
-    $evento->descricao   = $campo('descricao');
-    $evento->categoriaId = $campo('categoria_id') !== '' ? (int) $campo('categoria_id') : null;
-    $evento->data        = $campo('data');
-    $evento->definirValor($campo('tipo'), $campo('valor'));
+    $lancamento->nome          = $campo('nome');
+    $lancamento->descricao     = $campo('descricao');
+    $lancamento->categoriaId   = $campo('categoria_id') !== '' ? (int) $campo('categoria_id') : null;
+    $lancamento->periodicidade = $campo('periodicidade');
+    $lancamento->dataInicio    = $campo('data_inicio');
+    $lancamento->dataFim       = $campo('data_fim') !== '' ? $campo('data_fim') : null;
+    $lancamento->definirValor($campo('tipo'), $campo('valor'));
 
-    // Hardcap, data em mês fechado e recálculo em cascata ficam dentro de salvar()
-    $evento->salvar();
+    $lancamento->salvar();
 
     Functions::printJson(['success' => true, 'message' => 'Lançamento salvo.']);
 } catch (InvalidArgumentException | DomainException $e) {
+    // Dado inválido, id que não é do usuário, mês fechado, fora do hardcap
     Functions::printJson(['success' => false, 'message' => $e->getMessage()]);
 } catch (Throwable $e) {
     error_log($e->getMessage());

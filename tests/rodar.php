@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 // php tests/rodar.php — roda sem banco e sem Composer.
-require_once __DIR__ . '/../Models/Recorrencia.php';
+require_once __DIR__ . '/../Models/Lancamento.php';
 require_once __DIR__ . '/../core/Csrf.php';
 
-use Models\Recorrencia;
+use Models\Lancamento;
 use Core\Csrf;
 
 $ok = 0;
@@ -34,7 +34,7 @@ function rejeita(string $cenario, callable $fn): void {
     }
 }
 
-$r = new Recorrencia(0, 1);
+$r = new Lancamento(0, 1);
 $r->dataInicio = '2024-01-31';
 $r->periodicidade = 'mensal';
 verificar('fevereiro bissexto dia 31', '2024-02-29', $r->dataNoMes('2024-02'));

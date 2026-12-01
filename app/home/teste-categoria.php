@@ -9,7 +9,7 @@ require_once "../../core/bootstrap.php";
 
 use Core\Db;
 use Models\Categoria;
-use Models\Recorrencia;
+use Models\Lancamento;
 
 $uid = 1;
 $falhas = 0;
@@ -50,7 +50,7 @@ function limpar(int $uid): void
 {
     $db = Db::con();
 
-    $db->prepare("DELETE FROM recorrencias WHERE usuario_id = :u AND nome LIKE 'TESTE-CAT%'")->execute([':u' => $uid]);
+    $db->prepare("DELETE FROM lancamentos WHERE usuario_id = :u AND nome LIKE 'TESTE-CAT%'")->execute([':u' => $uid]);
     $db->prepare("DELETE FROM categorias WHERE usuario_id = :u AND nome LIKE 'TESTE-CAT%'")->execute([':u' => $uid]);
 }
 
@@ -86,18 +86,18 @@ conferir('aparece na listagem', count($achadas), 1);
 
 echo "\n== Apagar: quem usava fica sem categoria ==\n";
 
-$r = new Recorrencia(0, $uid);
+$r = new Lancamento(0, $uid);
 $r->nome = 'TESTE-CAT-REC';
 $r->periodicidade = 'mensal';
 $r->dataInicio = '2026-11-05';
 $r->categoriaId = $c->id;
 $r->definirValor('despesa', 10);
-conferir('recorrência com a categoria', $r->salvar(), true);
-conferir('categoria vinculada', Recorrencia::buscarPorId($r->id, $uid)->categoriaId, $c->id);
+conferir('lançamento com a categoria', $r->salvar(), true);
+conferir('categoria vinculada', Lancamento::buscarPorId($r->id, $uid)->categoriaId, $c->id);
 
 conferir('apagar a categoria', $c->apagar(), true);
 conferir('categoria sumiu', Categoria::buscarPorId($c->id, $uid), null);
-conferir('recorrência ficou sem categoria (SET NULL)', Recorrencia::buscarPorId($r->id, $uid)->categoriaId, null);
+conferir('lançamento ficou sem categoria (SET NULL)', Lancamento::buscarPorId($r->id, $uid)->categoriaId, null);
 conferir('apagar de novo não quebra', $c->apagar(), true);
 
 limpar($uid);

@@ -2,7 +2,7 @@
 
 namespace Services;
 
-use Models\Usuario;
+use Core\Usuario;
 
 class Aut
 {

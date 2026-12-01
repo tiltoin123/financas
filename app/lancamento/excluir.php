@@ -2,7 +2,7 @@
 
 require_once "../../core/bootstrap.php";
 
-use Models\Recorrencia;
+use Models\Lancamento;
 use Services\Aut;
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -25,24 +25,24 @@ if (!is_array($dados)) {
 $id = is_scalar($dados['id'] ?? null) ? (int) $dados['id'] : 0;
 
 try {
-    $recorrencia = Recorrencia::buscarPorId($id, $usuario->id);
+    $lancamento = Lancamento::buscarPorId($id, $usuario->id);
 
-    if ($recorrencia === null) {
-        Functions::printJson(['success' => false, 'message' => 'Recorrência não encontrada.']);
+    if ($lancamento === null) {
+        Functions::printJson(['success' => false, 'message' => 'Lançamento não encontrado.']);
         exit;
     }
 
-    // apagar() devolve false quando já existem eventos em meses fechados (FK RESTRICT)
-    if (!$recorrencia->apagar()) {
+    // apagar() devolve false quando já existem ocorrências em meses fechados (FK RESTRICT).
+    if (!$lancamento->apagar()) {
         Functions::printJson([
             'success' => false,
-            'message' => 'Esta recorrência já gerou eventos em meses fechados e não pode ser apagada.'
+            'message' => 'Este lançamento já gerou ocorrências em meses fechados e não pode ser apagado.'
         ]);
         exit;
     }
 
-    Functions::printJson(['success' => true, 'message' => 'Recorrência apagada.']);
+    Functions::printJson(['success' => true, 'message' => 'Lançamento apagado.']);
 } catch (Throwable $e) {
     error_log($e->getMessage());
-    Functions::printJson(['success' => false, 'message' => 'Erro ao apagar a recorrência.']);
+    Functions::printJson(['success' => false, 'message' => 'Erro ao apagar o lançamento.']);
 }

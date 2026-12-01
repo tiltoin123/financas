@@ -1,0 +1,77 @@
+<?php
+$h = fn(?string $valor): string => htmlspecialchars((string) $valor, ENT_QUOTES, 'UTF-8');
+?>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="<?= $h(\Core\Csrf::token()) ?>">
+    <title>Minha conta</title>
+    <link rel="stylesheet" href="./index.css">
+</head>
+<body>
+    <main>
+        <header>
+            <div>
+                <h1>Minha conta</h1>
+                <p>Altere seus dados de acesso e identificação.</p>
+            </div>
+            <a href="../home/">Voltar ao painel</a>
+        </header>
+
+        <section>
+            <h2>Nome</h2>
+            <label for="nome">Nome
+                <input id="nome" type="text" maxlength="100" value="<?= $h($usuario->getNome()) ?>" autocomplete="name" required>
+            </label>
+            <button id="salvar-nome" type="button">Salvar nome</button>
+            <p id="mensagem-nome" class="mensagem" role="status" hidden></p>
+        </section>
+
+        <section>
+            <h2>Senha</h2>
+            <label for="senha-atual">Senha atual
+                <input id="senha-atual" type="password" autocomplete="current-password" required>
+            </label>
+            <label for="nova-senha">Nova senha
+                <input id="nova-senha" type="password" autocomplete="new-password" required>
+            </label>
+            <label for="confirmacao-senha">Confirme a nova senha
+                <input id="confirmacao-senha" type="password" autocomplete="new-password" required>
+            </label>
+            <small>Mínimo de 8 caracteres, com maiúscula, minúscula, número e caractere especial.</small>
+            <button id="alterar-senha" type="button">Alterar senha</button>
+            <p id="mensagem-senha" class="mensagem" role="status" hidden></p>
+        </section>
+
+        <section>
+            <h2>E-mail</h2>
+            <p>E-mail atual: <strong><?= $h($usuario->getEmail()) ?></strong></p>
+
+            <?php if ($usuario->getEmailPendente() !== null): ?>
+                <div class="pendente">
+                    <p>Alteração aguardando confirmação para <strong><?= $h($usuario->getEmailPendente()) ?></strong>.</p>
+                    <?php if ($usuario->getEmailAlteracaoExpiracao() !== null): ?>
+                        <small>Os links expiram em <?= $h($usuario->getEmailAlteracaoExpiracao()->format('d/m/Y H:i')) ?>.</small>
+                    <?php endif; ?>
+                    <button id="cancelar-email" class="perigo" type="button">Cancelar alteração</button>
+                </div>
+            <?php endif; ?>
+
+            <label for="novo-email">Novo e-mail
+                <input id="novo-email" type="email" maxlength="100" autocomplete="email" required>
+            </label>
+            <label for="confirmacao-email">Confirme o novo e-mail
+                <input id="confirmacao-email" type="email" maxlength="100" autocomplete="email" required>
+            </label>
+            <label for="senha-email">Senha atual
+                <input id="senha-email" type="password" autocomplete="current-password" required>
+            </label>
+            <button id="alterar-email" type="button">Solicitar alteração</button>
+            <p id="mensagem-email" class="mensagem" role="status" hidden></p>
+        </section>
+    </main>
+    <script src="./index.js"></script>
+</body>
+</html>

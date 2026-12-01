@@ -5,13 +5,13 @@
  *
  * Pré-requisitos:
  *  - usuário id 1 existente;
- *  - as 4 recorrências de amostra inseridas (Salário, Aluguel, Parcela, Compra);
- *  - nenhum evento nem saldo prévio. Para zerar e repetir o teste:
+ *  - os 4 lançamentos de amostra inseridos (Salário, Aluguel, Parcela, Compra);
+ *  - nenhuma ocorrência nem saldo prévio. Para zerar e repetir o teste:
  *
  *      DELETE FROM saldos_mensais WHERE usuario_id = 1;
- *      DELETE FROM eventos        WHERE usuario_id = 1;
+ *      DELETE FROM ocorrencias        WHERE usuario_id = 1;
  *
- *    (as recorrências podem ficar)
+ *    (as lançamentos podem ficar)
  *
  * Usa data fixa (12/10/2026) para o saldo "atual", então o resultado
  * não depende do dia em que você rodar.
@@ -20,9 +20,9 @@
 require_once "../../core/bootstrap.php";
 
 use Core\Db;
-use Models\Evento;
+use Models\Ocorrencia;
 use Models\Fechamento;
-use Models\Recorrencia;
+use Models\Lancamento;
 use Models\Saldo;
 use Models\SaldoMensal;
 
@@ -59,9 +59,9 @@ function saldosFinais(int $uid): array
     return $r;
 }
 
-function totalEventos(int $uid): int
+function totalOcorrências(int $uid): int
 {
-    $stmt = Db::con()->prepare('SELECT COUNT(*) FROM eventos WHERE usuario_id = :u');
+    $stmt = Db::con()->prepare('SELECT COUNT(*) FROM ocorrencias WHERE usuario_id = :u');
     $stmt->execute([':u' => $uid]);
     return (int) $stmt->fetchColumn();
 }
@@ -76,7 +76,7 @@ $s = saldosFinais($uid);
 conferir('saldo final jun', $s['2026-06'] ?? null, 1800.0);
 conferir('saldo final jul', $s['2026-07'] ?? null, 3350.0);
 conferir('saldo final ago', $s['2026-08'] ?? null, 4820.0);
-conferir('eventos materializados (2 + 3 + 4)', totalEventos($uid), 9);
+conferir('ocorrencias materializados (2 + 3 + 4)', totalOcorrências($uid), 9);
 
 // ---------------------------------------------------------------
 echo "\n== 2. Saldo atual e previsto ==\n";
@@ -89,20 +89,20 @@ echo "\n== 3. Idempotência ==\n";
 
 conferir('fecharMes de novo (nada pendente)', Fechamento::fecharMes($uid, '2026-08'), []);
 conferir('materializar de novo cria 0', Fechamento::materializar($uid, '2026-08'), 0);
-conferir('eventos continuam 9', totalEventos($uid), 9);
+conferir('ocorrencias continuam 9', totalOcorrências($uid), 9);
 
 // ---------------------------------------------------------------
 echo "\n== 4. Regra do dia 31 ==\n";
 
 $parcela = null;
-foreach (Recorrencia::listarPorUsuario($uid) as $r) {
+foreach (Lancamento::listarPorUsuario($uid) as $r) {
     if ($r->nome === 'Parcela') {
         $parcela = $r;
     }
 }
 
 if ($parcela === null) {
-    echo "[ERRO] recorrência 'Parcela' não encontrada\n";
+    echo "[ERRO] lançamento 'Parcela' não encontrada\n";
     exit(1);
 }
 
@@ -114,19 +114,19 @@ conferir('parcela após data_fim não existe', $parcela->dataNoMes('2027-01'), n
 echo "\n== 5. Cascata ao editar mês fechado ==\n";
 
 $aluguel = null;
-foreach (Evento::listarPorMes($uid, '2026-06') as $e) {
+foreach (Ocorrencia::listarPorMes($uid, '2026-06') as $e) {
     if ($e->nome === 'Aluguel') {
         $aluguel = $e;
     }
 }
 
 if ($aluguel === null) {
-    echo "[ERRO] evento 'Aluguel' de junho não encontrado\n";
+    echo "[ERRO] ocorrencia 'Aluguel' de junho não encontrado\n";
     exit(1);
 }
 
 $aluguel->definirValor('despesa', 1300);
-$aluguel->salvar(); // o próprio Evento refaz os saldos em cascata
+$aluguel->salvar(); // o próprio Ocorrencia refaz os saldos em cascata
 
 $s = saldosFinais($uid);
 conferir('saldo final jun após editar', $s['2026-06'] ?? null, 1700.0);

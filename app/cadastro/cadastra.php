@@ -2,7 +2,7 @@
 
 require_once "../../core/bootstrap.php";
 
-use Models\Usuario;
+use Core\Usuario;
 use Models\Categoria;
 use Services\ValidacaoEmail;
 

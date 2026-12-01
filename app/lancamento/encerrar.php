@@ -2,7 +2,7 @@
 
 require_once "../../core/bootstrap.php";
 
-use Models\Recorrencia;
+use Models\Lancamento;
 use Services\Aut;
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -26,25 +26,25 @@ try {
     $id = filter_var($dados['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
     if ($id === false) {
-        throw new InvalidArgumentException('Recorrência inválida.');
+        throw new InvalidArgumentException('Lançamento inválido.');
     }
 
     $mes = is_string($dados['mes'] ?? null) ? $dados['mes'] : '';
 
-    // Se não for de uma recorrência do usuário logado, o construtor lança exceção
-    $recorrencia = new Recorrencia($id, $usuario->id);
+    // Se não for um lançamento do usuário logado, o construtor lança exceção.
+    $lancamento = new Lancamento($id, $usuario->id);
 
     // A regra fica na classe: apaga se não sobra mês anterior; senão passa a terminar no mês anterior
-    $resultado = $recorrencia->removerAPartirDe($mes);
+    $resultado = $lancamento->removerAPartirDe($mes);
 
     Functions::printJson([
         'success' => true,
-        'message' => $resultado === 'apagada' ? 'Recorrência apagada.' : 'Recorrência encerrada no mês anterior.',
+        'message' => $resultado === 'apagada' ? 'Lançamento apagado.' : 'Lançamento encerrado no mês anterior.',
         'resultado' => $resultado
     ]);
 } catch (InvalidArgumentException | DomainException $e) {
     Functions::printJson(['success' => false, 'message' => $e->getMessage()]);
 } catch (Throwable $e) {
     error_log($e->getMessage());
-    Functions::printJson(['success' => false, 'message' => 'Erro ao remover a recorrência.']);
+    Functions::printJson(['success' => false, 'message' => 'Erro ao remover o lançamento.']);
 }

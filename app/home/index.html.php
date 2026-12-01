@@ -20,8 +20,9 @@ $h = fn(?string $s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'
     <main id="painel" data-mes="<?= $h($mesAtual) ?>">
         <h1>Painel</h1>
         <p>
-            <a href="../recorrencia/index.php">Recorrências</a>
+            <a href="../lancamento/index.php">Lançamentos</a>
             <a href="../categoria/index.php">Categorias</a>
+            <a href="../perfil/index.php">Minha conta</a>
             <a id="sair" href="../logout/index.php">Sair</a>
         </p>
         <section id="navegacao">
@@ -64,33 +65,33 @@ $h = fn(?string $s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'
         </section>
     </main>
 
-    <dialog id="modal-evento">
+    <dialog id="modal-ocorrencia">
         <h2>Editar lançamento</h2>
 
         <p>Este mês já está fechado: ao salvar, os saldos dos meses fechados a partir dele são refeitos.</p>
 
-        <input type="hidden" id="evento-id">
+        <input type="hidden" id="ocorrencia-id">
 
         <fieldset>
             <legend>Tipo</legend>
-            <label><input type="radio" name="evento-tipo" value="despesa"> Despesa</label>
-            <label><input type="radio" name="evento-tipo" value="receita"> Receita</label>
+            <label><input type="radio" name="ocorrencia-tipo" value="despesa"> Despesa</label>
+            <label><input type="radio" name="ocorrencia-tipo" value="receita"> Receita</label>
         </fieldset>
 
         <label>Nome
-            <input type="text" id="evento-nome" maxlength="150" required>
+            <input type="text" id="ocorrencia-nome" maxlength="150" required>
         </label>
 
         <label>Descrição
-            <input type="text" id="evento-descricao" maxlength="255">
+            <input type="text" id="ocorrencia-descricao" maxlength="255">
         </label>
 
         <label>Valor (R$)
-            <input type="number" id="evento-valor" step="0.01" min="0.01" max="99999999.99" required>
+            <input type="number" id="ocorrencia-valor" step="0.01" min="0.01" max="99999999.99" required>
         </label>
 
         <label>Categoria
-            <select id="evento-categoria">
+            <select id="ocorrencia-categoria">
                 <option value="">Sem categoria</option>
                 <?php foreach (['despesa' => 'Despesas', 'receita' => 'Receitas'] as $tipo => $rotulo): ?>
                     <optgroup label="<?= $rotulo ?>">
@@ -105,12 +106,12 @@ $h = fn(?string $s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'
         </label>
 
         <label>Data
-            <input type="date" id="evento-data" required>
+            <input type="date" id="ocorrencia-data" required>
         </label>
         <small>A data precisa continuar em um mês já fechado.</small>
 
-        <button type="button" id="evento-salvar">Salvar</button>
-        <button type="button" id="evento-cancelar">Cancelar</button>
+        <button type="button" id="ocorrencia-salvar">Salvar</button>
+        <button type="button" id="ocorrencia-cancelar">Cancelar</button>
     </dialog>
 
     <script src="./index.js"></script>

@@ -19,7 +19,7 @@ class Saldo
     /** Saldo previsto ao fim do mês 'YYYY-MM', se nada mudar. */
     public static function previstoNoFimDe(int $usuarioId, string $anoMes): float
     {
-        [, $fim] = Evento::limitesDoMes($anoMes);
+        [, $fim] = Ocorrencia::limitesDoMes($anoMes);
 
         return self::ate($usuarioId, $fim);
     }
@@ -29,9 +29,9 @@ class Saldo
      *
      * Três partes:
      *  1. base: saldo_final do último mês fechado ANTERIOR ao mês da data;
-     *  2. meses abertos entre a base e o mês da data: calculados pelas recorrências;
-     *  3. mês da data: se já fechado, soma os eventos reais até a data;
-     *     se aberto, soma as recorrências que caem até a data.
+     *  2. meses abertos entre a base e o mês da data: calculados pelos lançamentos;
+     *  3. mês da data: se já fechado, soma as ocorrências reais até a data;
+     *     se aberto, soma os lançamentos que caem até a data.
      */
     public static function ate(int $usuarioId, string $dataLimite): float
     {
@@ -46,27 +46,27 @@ class Saldo
         $base = SaldoMensal::ultimoFechado($usuarioId, $mesLimite);
         $total = $base?->saldoFinal ?? 0.0;
 
-        $recorrencias = Recorrencia::listarPorUsuario($usuarioId);
-        if ($recorrencias === []) {
+        $lancamentos = Lancamento::listarPorUsuario($usuarioId);
+        if ($lancamentos === []) {
             return round($total, 2);
         }
 
         // 2. Meses abertos entre a base e o mês da data (exclusive)
         $mes = $base !== null
             ? self::proximoMes($base->anoMes)
-            : min(array_map(fn(Recorrencia $r) => substr($r->dataInicio, 0, 7), $recorrencias));
+            : min(array_map(fn(Lancamento $r) => substr($r->dataInicio, 0, 7), $lancamentos));
 
         for (; $mes < $mesLimite; $mes = self::proximoMes($mes)) {
-            $total += self::somarRecorrencias($recorrencias, $mes);
+            $total += self::somarLancamentos($lancamentos, $mes);
         }
 
         // 3. Mês da data
         $doMes = SaldoMensal::buscarPorMes($usuarioId, $mesLimite);
 
         if ($doMes !== null && $doMes->fechado) {
-            $total += Evento::somarPorPeriodo($usuarioId, $mesLimite . '-01', $dataLimite);
+            $total += Ocorrencia::somarPorPeriodo($usuarioId, $mesLimite . '-01', $dataLimite);
         } else {
-            $total += self::somarRecorrencias($recorrencias, $mesLimite, $dataLimite);
+            $total += self::somarLancamentos($lancamentos, $mesLimite, $dataLimite);
         }
 
         return round($total, 2);
@@ -75,17 +75,17 @@ class Saldo
     // ---------- Internos ----------
 
     /**
-     * Soma o valor das recorrências ativas no mês, sem gerar evento.
+     * Soma o valor dos lançamentos ativos no mês, sem gerar ocorrência.
      * Se $ateData for informado, ignora ocorrências posteriores a ela.
      *
-     * @param Recorrencia[] $recorrencias
+     * @param Lancamento[] $lancamentos
      */
-    private static function somarRecorrencias(array $recorrencias, string $anoMes, ?string $ateData = null): float
+    private static function somarLancamentos(array $lancamentos, string $anoMes, ?string $ateData = null): float
     {
         $soma = 0.0;
 
-        foreach ($recorrencias as $rec) {
-            $data = $rec->dataNoMes($anoMes);
+        foreach ($lancamentos as $lancamento) {
+            $data = $lancamento->dataNoMes($anoMes);
 
             if ($data === null) {
                 continue;
@@ -94,7 +94,7 @@ class Saldo
                 continue;
             }
 
-            $soma += $rec->valor;
+            $soma += $lancamento->valor;
         }
 
         return $soma;

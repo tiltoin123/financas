@@ -7,19 +7,19 @@ use DateTimeImmutable;
 use DomainException;
 use InvalidArgumentException;
 
-class Evento
+class Ocorrencia
 {
     public const TIPOS = ['receita', 'despesa'];
 
     // ---------- Propriedades: cada atribuição é validada ----------
 
-    /** null até o evento ser salvo. Só a própria classe escreve. */
+    /** null até a ocorrência ser salva. Só a própria classe escreve. */
     public private(set) ?int $id = null;
 
     public readonly int $usuarioId;
 
-    /** Evento nunca troca de recorrência: só é definido em deRecorrencia() ou ao carregar do banco. */
-    public private(set) int $recorrenciaId = 0;
+    /** A ocorrência nunca troca de lançamento: só é definido em deLancamento() ou ao carregar do banco. */
+    public private(set) int $lancamentoId = 0;
 
     /** Existência e dono da categoria são conferidos em salvar() (dependem do banco). */
     public ?int $categoriaId = null;
@@ -62,7 +62,7 @@ class Evento
     // ---------- Construção ----------
 
     /**
-     * $id = 0: evento novo (sem id até ser salvo; só nasce por deRecorrencia()).
+     * $id = 0: ocorrência nova (sem id até ser salva; só nasce por deLancamento()).
      * $id > 0: carrega do banco; precisa ser do usuário, senão lança InvalidArgumentException.
      */
     public function __construct(int $id, int $usuarioId)
@@ -76,23 +76,23 @@ class Evento
         $linha = self::buscarLinha($id, $usuarioId);
 
         if ($linha === null) {
-            throw new InvalidArgumentException('Evento não encontrado.');
+            throw new InvalidArgumentException('Ocorrência não encontrada.');
         }
 
         $this->id = $id;
         $this->preencher($linha);
     }
 
-    /** Evento nascido de uma recorrência no fechamento do mês (data já calculada por dataNoMes). */
-    public static function deRecorrencia(Recorrencia $recorrencia, string $data): self
+    /** Ocorrência criada de um lançamento no fechamento do mês. */
+    public static function deLancamento(Lancamento $lancamento, string $data): self
     {
-        $e = new self(0, $recorrencia->usuarioId);
+        $e = new self(0, $lancamento->usuarioId);
 
-        $e->recorrenciaId = (int) $recorrencia->id;
-        $e->categoriaId = $recorrencia->categoriaId;
-        $e->nome = $recorrencia->nome;
-        $e->descricao = $recorrencia->descricao;
-        $e->valor = $recorrencia->valor;
+        $e->lancamentoId = (int) $lancamento->id;
+        $e->categoriaId = $lancamento->categoriaId;
+        $e->nome = $lancamento->nome;
+        $e->descricao = $lancamento->descricao;
+        $e->valor = $lancamento->valor;
         $e->data = $data;
 
         return $e;
@@ -151,9 +151,9 @@ class Evento
     {
         $db = Db::con();
 
-        $sql = "SELECT id, usuario_id, categoria_id, recorrencia_id,
+        $sql = "SELECT id, usuario_id, categoria_id, lancamento_id,
                        nome, descricao, valor, data
-                FROM eventos
+                FROM ocorrencias
                 WHERE usuario_id = :usuario_id
                   AND data BETWEEN :inicio AND :fim
                 ORDER BY data ASC, id ASC";
@@ -184,7 +184,7 @@ class Evento
         $db = Db::con();
 
         $sql = "SELECT COALESCE(SUM(valor), 0) AS total
-                FROM eventos
+                FROM ocorrencias
                 WHERE usuario_id = :usuario_id
                   AND data BETWEEN :inicio AND :fim";
         $stmt = $db->prepare($sql);
@@ -203,21 +203,21 @@ class Evento
         return self::somarPorPeriodo($usuarioId, $inicio, $fim);
     }
 
-    /** Já existe evento dessa recorrência nesse mês? Evita materializar duas vezes. */
-    public static function existeDaRecorrenciaNoMes(int $recorrenciaId, int $usuarioId, string $anoMes): bool
+    /** Já existe ocorrência desse lançamento nesse mês? Evita materializar duas vezes. */
+    public static function existeDoLancamentoNoMes(int $lancamentoId, int $usuarioId, string $anoMes): bool
     {
         [$inicio, $fim] = self::limitesDoMes($anoMes);
         $db = Db::con();
 
         $sql = "SELECT 1
-                FROM eventos
-                WHERE recorrencia_id = :recorrencia_id
+                FROM ocorrencias
+                WHERE lancamento_id = :lancamento_id
                   AND usuario_id = :usuario_id
                   AND data BETWEEN :inicio AND :fim
                 LIMIT 1";
         $stmt = $db->prepare($sql);
         $stmt->execute([
-            ':recorrencia_id' => $recorrenciaId,
+            ':lancamento_id' => $lancamentoId,
             ':usuario_id' => $usuarioId,
             ':inicio' => $inicio,
             ':fim' => $fim
@@ -240,21 +240,21 @@ class Evento
         return $this->id === null ? $this->criar() : $this->editar();
     }
 
-    /** Só o fechamento cria eventos (via deRecorrencia); o saldo do mês é calculado por ele. */
+    /** Só o fechamento cria ocorrências (via deLancamento); o saldo do mês é calculado por elas. */
     private function criar(): bool
     {
         $db = Db::con();
 
-        $sql = "INSERT INTO eventos
-                    (usuario_id, categoria_id, recorrencia_id, nome, descricao, valor, data)
+        $sql = "INSERT INTO ocorrencias
+                    (usuario_id, categoria_id, lancamento_id, nome, descricao, valor, data)
                 VALUES
-                    (:usuario_id, :categoria_id, :recorrencia_id, :nome, :descricao, :valor, :data)";
+                    (:usuario_id, :categoria_id, :lancamento_id, :nome, :descricao, :valor, :data)";
         $stmt = $db->prepare($sql);
 
         $ok = $stmt->execute([
             ':usuario_id' => $this->usuarioId,
             ':categoria_id' => $this->categoriaId,
-            ':recorrencia_id' => $this->recorrenciaId,
+            ':lancamento_id' => $this->lancamentoId,
             ':nome' => $this->nome,
             ':descricao' => $this->descricao,
             ':valor' => $this->valor,
@@ -270,11 +270,11 @@ class Evento
 
     private function editar(): bool
     {
-        // Data salva no banco: o evento pode estar saindo de um mês para outro
+        // Data salva no banco: a ocorrência pode estar saindo de um mês para outro.
         $atual = self::buscarLinha($this->id, $this->usuarioId);
 
         if ($atual === null) {
-            throw new InvalidArgumentException('Evento não encontrado.');
+            throw new InvalidArgumentException('Ocorrência não encontrada.');
         }
 
         $mesAntigo = substr($atual['data'], 0, 7);
@@ -286,7 +286,7 @@ class Evento
             }
         }
 
-        // Evento é fato de mês fechado: em mês aberto o saldo não o enxergaria
+        // Ocorrência é fato de mês fechado: em mês aberto o saldo não a enxergaria.
         if (SaldoMensal::buscarPorMes($this->usuarioId, $mesNovo)?->fechado !== true) {
             throw new DomainException('A data do lançamento precisa continuar em um mês já fechado.');
         }
@@ -294,7 +294,7 @@ class Evento
         return Fechamento::emTransacao(function () use ($mesAntigo, $mesNovo) {
             $db = Db::con();
 
-            $sql = "UPDATE eventos
+            $sql = "UPDATE ocorrencias
                     SET categoria_id = :categoria_id, nome = :nome, descricao = :descricao,
                         valor = :valor, data = :data
                     WHERE id = :id AND usuario_id = :usuario_id";
@@ -339,7 +339,7 @@ class Evento
         return Fechamento::emTransacao(function () use ($mes) {
             $db = Db::con();
 
-            $sql = "DELETE FROM eventos
+            $sql = "DELETE FROM ocorrencias
                     WHERE id = :id AND usuario_id = :usuario_id";
             $stmt = $db->prepare($sql);
 
@@ -361,9 +361,9 @@ class Evento
     {
         $db = Db::con();
 
-        $sql = "SELECT id, usuario_id, categoria_id, recorrencia_id,
+        $sql = "SELECT id, usuario_id, categoria_id, lancamento_id,
                        nome, descricao, valor, data
-                FROM eventos
+                FROM ocorrencias
                 WHERE id = :id AND usuario_id = :usuario_id
                 LIMIT 1";
         $stmt = $db->prepare($sql);
@@ -391,7 +391,7 @@ class Evento
     {
         $valor = (float) $linha['valor'];
 
-        $this->recorrenciaId = (int) $linha['recorrencia_id'];
+        $this->lancamentoId = (int) $linha['lancamento_id'];
         $this->categoriaId = $linha['categoria_id'] !== null ? (int) $linha['categoria_id'] : null;
         $this->nome = $linha['nome'];
         $this->descricao = $linha['descricao'];
@@ -409,13 +409,13 @@ class Evento
 
     /**
      * O que um setter isolado não enxerga: campos obrigatórios que ficaram nos valores
-     * iniciais e a categoria (depende do banco). A recorrência de origem não precisa de
-     * conferência: recorrenciaId só é definido a partir do banco ou de uma Recorrencia do mesmo usuário.
+     * iniciais e a categoria (depende do banco). O lançamento de origem não precisa de
+     * conferência: lancamentoId só é definido a partir do banco ou de um Lancamento do mesmo usuário.
      */
     private function validar(): void
     {
-        if ($this->recorrenciaId <= 0) {
-            throw new InvalidArgumentException('Lançamento sem recorrência de origem.');
+        if ($this->lancamentoId <= 0) {
+            throw new InvalidArgumentException('Ocorrência sem lançamento de origem.');
         }
         if ($this->nome === '') {
             throw new InvalidArgumentException('Informe um nome de até 150 caracteres.');

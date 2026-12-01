@@ -13,8 +13,8 @@ require_once dirname(__DIR__) . '/core/bootstrap.php';
 
 use Core\Db;
 use Models\Categoria;
-use Models\Evento;
-use Models\Recorrencia;
+use Models\Ocorrencia;
+use Models\Lancamento;
 
 if (PHP_SAPI !== 'cli') {
     exit("Execute apenas no terminal.\n");
@@ -57,9 +57,9 @@ function checar(string $nome, bool $condicao): void
 }
 
 $tipos = [
-    'recorrencias' => [Recorrencia::class, 'buscarPorId'],
+    'lancamentos' => [Lancamento::class, 'buscarPorId'],
     'categorias' => [Categoria::class, 'buscarPorId'],
-    'eventos' => [Evento::class, 'buscarPorId'],
+    'ocorrencias' => [Ocorrencia::class, 'buscarPorId'],
 ];
 
 foreach ($tipos as $tabela => [$classe, $metodo]) {
@@ -78,9 +78,9 @@ foreach ($tipos as $tabela => [$classe, $metodo]) {
     }
 }
 
-// A listagem de recorrências também precisa ser limitada ao dono.
+// A listagem de lançamentos também precisa ser limitada ao dono.
 foreach ([$a, $b] as $dono) {
-    $lista = Recorrencia::listarPorUsuario($dono);
+    $lista = Lancamento::listarPorUsuario($dono);
     $somenteDoDono = true;
     foreach ($lista as $r) {
         if ($r->usuarioId !== $dono) {
@@ -88,7 +88,7 @@ foreach ([$a, $b] as $dono) {
             break;
         }
     }
-    checar('listagem de recorrências restrita à conta de teste', $somenteDoDono);
+    checar('listagem de lançamentos restrita à conta de teste', $somenteDoDono);
 }
 
 echo "Resultado: {$aprovados}/{$executados} OK; " . ($executados - $aprovados) . " falhas; {$ignorados} cenários ignorados\n";

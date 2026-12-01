@@ -6,9 +6,9 @@ namespace Services;
 
 use Core\Config;
 use Core\Email;
+use Core\Usuario;
 use DateTimeImmutable;
 use DomainException;
-use Models\Usuario;
 
 class RedefinicaoSenha
 {

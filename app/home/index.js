@@ -1,7 +1,7 @@
 const painel = document.querySelector('#painel')
-const modalEvento = document.querySelector('#modal-evento')
+const modalOcorrencia = document.querySelector('#modal-ocorrencia')
 
-const camposDoEvento = ['#evento-nome', '#evento-descricao', '#evento-valor', '#evento-data']
+const camposDoOcorrencia = ['#ocorrencia-nome', '#ocorrencia-descricao', '#ocorrencia-valor', '#ocorrencia-data']
 
 let mesAtual = painel.dataset.mes // mês exibido (YYYY-MM)
 let dados = null                  // última resposta de mes.php
@@ -130,24 +130,24 @@ const desenhar = () => {
 }
 
 // ---------- Ações por linha ----------
-// Mês aberto: a linha é uma ocorrência da recorrência. Mês fechado: a linha é um evento.
+// Mês aberto: a linha é calculada a partir do lançamento. Mês fechado: a linha é uma ocorrência materializada.
 // Os botões sempre aparecem; quem recusa é a classe, e a mensagem chega no alert.
 
 const editar = (l) => {
 
-  if (l.origem === 'recorrencia') {
-    window.location.href = `../recorrencia/index.php?editar=${l.recorrenciaId}`
+  if (l.origem === 'lancamento') {
+    window.location.href = `../lancamento/index.php?editar=${l.lancamentoId}`
     return
   }
 
-  abrirModalEvento(l)
+  abrirModalOcorrencia(l)
 }
 
 const apagar = async (l) => {
 
-  const recorrencia = l.origem === 'recorrencia'
+  const lancamento = l.origem === 'lancamento'
 
-  const pergunta = recorrencia
+  const pergunta = lancamento
     ? `Remover "${l.nome}" de ${rotuloMes(mesAtual)} em diante? Os meses já fechados não mudam.`
     : `Apagar o lançamento "${l.nome}" deste mês fechado? Os saldos dos meses fechados serão refeitos.`
 
@@ -156,8 +156,8 @@ const apagar = async (l) => {
   }
 
   const data = await post(
-    recorrencia ? '../recorrencia/encerrar.php' : '../evento/excluir.php',
-    recorrencia ? { id: l.recorrenciaId, mes: mesAtual } : { id: l.eventoId }
+    lancamento ? '../lancamento/encerrar.php' : '../ocorrencia/excluir.php',
+    lancamento ? { id: l.lancamentoId, mes: mesAtual } : { id: l.ocorrenciaId }
   )
 
   if (!data) {
@@ -173,37 +173,37 @@ const apagar = async (l) => {
   carregar(mesAtual)
 }
 
-// ---------- Modal do evento (mês fechado) ----------
+// ---------- Modal da ocorrência (mês fechado) ----------
 
-const abrirModalEvento = (l) => {
+const abrirModalOcorrencia = (l) => {
 
-  document.querySelector('#evento-id').value = l.eventoId
-  document.querySelector('#evento-nome').value = l.nome
-  document.querySelector('#evento-descricao').value = l.descricao ?? ''
-  document.querySelector('#evento-valor').value = Math.abs(l.valor).toFixed(2)
-  document.querySelector('#evento-categoria').value = l.categoriaId ?? ''
-  document.querySelector('#evento-data').value = l.data
+  document.querySelector('#ocorrencia-id').value = l.ocorrenciaId
+  document.querySelector('#ocorrencia-nome').value = l.nome
+  document.querySelector('#ocorrencia-descricao').value = l.descricao ?? ''
+  document.querySelector('#ocorrencia-valor').value = Math.abs(l.valor).toFixed(2)
+  document.querySelector('#ocorrencia-categoria').value = l.categoriaId ?? ''
+  document.querySelector('#ocorrencia-data').value = l.data
 
-  document.querySelector(`input[name="evento-tipo"][value="${l.tipo}"]`).checked = true
+  document.querySelector(`input[name="ocorrencia-tipo"][value="${l.tipo}"]`).checked = true
 
-  modalEvento.showModal()
+  modalOcorrencia.showModal()
 }
 
-const salvarEvento = async () => {
+const salvarOcorrencia = async () => {
 
   // Validação nativa nos próprios campos; o servidor valida tudo de novo na classe
-  if (!camposDoEvento.every((seletor) => document.querySelector(seletor).reportValidity())) {
+  if (!camposDoOcorrencia.every((seletor) => document.querySelector(seletor).reportValidity())) {
     return
   }
 
-  const data = await post('../evento/salva.php', {
-    id: Number(document.querySelector('#evento-id').value) || 0,
-    tipo: document.querySelector('input[name="evento-tipo"]:checked')?.value,
-    nome: document.querySelector('#evento-nome').value,
-    descricao: document.querySelector('#evento-descricao').value,
-    valor: document.querySelector('#evento-valor').value,
-    categoria_id: document.querySelector('#evento-categoria').value,
-    data: document.querySelector('#evento-data').value
+  const data = await post('../ocorrencia/salva.php', {
+    id: Number(document.querySelector('#ocorrencia-id').value) || 0,
+    tipo: document.querySelector('input[name="ocorrencia-tipo"]:checked')?.value,
+    nome: document.querySelector('#ocorrencia-nome').value,
+    descricao: document.querySelector('#ocorrencia-descricao').value,
+    valor: document.querySelector('#ocorrencia-valor').value,
+    categoria_id: document.querySelector('#ocorrencia-categoria').value,
+    data: document.querySelector('#ocorrencia-data').value
   })
 
   if (!data) {
@@ -216,7 +216,7 @@ const salvarEvento = async () => {
     return
   }
 
-  modalEvento.close()
+  modalOcorrencia.close()
   carregar(mesAtual)
 }
 
@@ -245,14 +245,14 @@ const fecharMes = async () => {
   carregar(mesAtual)
 }
 
-// ---------- Eventos ----------
+// ---------- Ocorrências ----------
 
 document.querySelector('#mes-anterior').addEventListener('click', () => carregar(somarMes(mesAtual, -1)))
 document.querySelector('#mes-proximo').addEventListener('click', () => carregar(somarMes(mesAtual, 1)))
 document.querySelector('#mes-hoje').addEventListener('click', () => carregar(painel.dataset.mes))
 document.querySelector('#fechar-mes').addEventListener('click', fecharMes)
 
-document.querySelector('#evento-salvar').addEventListener('click', salvarEvento)
-document.querySelector('#evento-cancelar').addEventListener('click', () => modalEvento.close())
+document.querySelector('#ocorrencia-salvar').addEventListener('click', salvarOcorrencia)
+document.querySelector('#ocorrencia-cancelar').addEventListener('click', () => modalOcorrencia.close())
 
 carregar(mesAtual)

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Models;
+namespace Tests\Unit\Core;
 
+use Core\Usuario;
 use InvalidArgumentException;
-use Models\Usuario;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -48,6 +48,7 @@ final class UsuarioTest extends TestCase
             'vazio' => [''],
             'com número' => ['João 2'],
             'com pontuação' => ['João-Silva'],
+            'mais de cem caracteres' => [str_repeat('a', 101)],
         ];
     }
 
@@ -66,6 +67,7 @@ final class UsuarioTest extends TestCase
             'vazio' => [''],
             'sem arroba' => ['teste.example.com'],
             'sem domínio' => ['teste@'],
+            'mais de cem caracteres' => [str_repeat('a', 89) . '@example.com'],
         ];
     }
 

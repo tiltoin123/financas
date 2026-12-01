@@ -169,7 +169,7 @@ class Categoria
     }
 
     /**
-     * Apaga a categoria. Recorrências e eventos que a usavam ficam sem categoria:
+     * Apaga a categoria. Lançamentos e ocorrências que a usavam ficam sem categoria:
      * quem faz isso é o banco (ON DELETE SET NULL). Retorna false se não foi salva.
      */
     public function apagar(): bool

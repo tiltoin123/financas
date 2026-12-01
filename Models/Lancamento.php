@@ -8,14 +8,14 @@ use DomainException;
 use InvalidArgumentException;
 use PDOException;
 
-class Recorrencia
+class Lancamento
 {
     public const PERIODICIDADES = ['unica', 'mensal'];
     public const TIPOS = ['receita', 'despesa'];
 
     // ---------- Propriedades: cada atribuição é validada ----------
 
-    /** null até a recorrência ser salva. Só a própria classe escreve. */
+    /** null até o lançamento ser salvo. Só a própria classe escreve. */
     public private(set) ?int $id = null;
 
     public readonly int $usuarioId;
@@ -78,7 +78,7 @@ class Recorrencia
         }
     }
 
-    /** Dia do mês em que a recorrência cai: sempre o dia da data de início. */
+    /** Dia do mês em que o lançamento cai: sempre o dia da data de início. */
     public int $diaDoMes {
         get => (int) substr($this->dataInicio, 8, 2);
     }
@@ -86,7 +86,7 @@ class Recorrencia
     // ---------- Construção ----------
 
     /**
-     * $id = 0: recorrência nova (sem id até ser salva).
+     * $id = 0: lançamento novo (sem id até ser salvo).
      * $id > 0: carrega do banco; precisa ser do usuário, senão lança InvalidArgumentException.
      */
     public function __construct(int $id, int $usuarioId)
@@ -100,7 +100,7 @@ class Recorrencia
         $linha = self::buscarLinha($id, $usuarioId);
 
         if ($linha === null) {
-            throw new InvalidArgumentException('Recorrência não encontrada.');
+            throw new InvalidArgumentException('Lançamento não encontrado.');
         }
 
         $this->id = $id;
@@ -132,8 +132,8 @@ class Recorrencia
     // ---------- Regra de negócio ----------
 
     /**
-     * Data em que esta recorrência cai no mês informado ('YYYY-MM'),
-     * ou null se ela não está ativa naquele mês.
+     * Data em que este lançamento cai no mês informado ('YYYY-MM'),
+     * ou null se ele não está ativo naquele mês.
      * Se o mês não tem o dia (ex: 31 em abril), cai no último dia do mês.
      */
     public function dataNoMes(string $anoMes): ?string
@@ -171,7 +171,7 @@ class Recorrencia
 
         $sql = "SELECT id, usuario_id, categoria_id, nome, descricao, valor,
                        data_inicio, data_fim, periodicidade
-                FROM recorrencias
+                FROM lancamentos
                 WHERE usuario_id = :usuario_id
                 ORDER BY data_inicio ASC, id ASC";
         $stmt = $db->prepare($sql);
@@ -204,7 +204,7 @@ class Recorrencia
 
         $db = Db::con();
 
-        $sql = "INSERT INTO recorrencias
+        $sql = "INSERT INTO lancamentos
                     (usuario_id, categoria_id, nome, descricao, valor,
                      data_inicio, data_fim, periodicidade, dia_do_mes)
                 VALUES
@@ -238,14 +238,14 @@ class Recorrencia
         $atual = self::buscarPorId($this->id, $this->usuarioId);
 
         if ($atual === null) {
-            throw new InvalidArgumentException('Recorrência não encontrada.');
+            throw new InvalidArgumentException('Lançamento não encontrado.');
         }
 
         self::validarContraFechamento($this->usuarioId, $this->dataInicio, $this->dataFim, $atual);
 
         $db = Db::con();
 
-        $sql = "UPDATE recorrencias
+        $sql = "UPDATE lancamentos
                 SET categoria_id = :categoria_id, nome = :nome, descricao = :descricao,
                     valor = :valor, data_inicio = :data_inicio, data_fim = :data_fim,
                     periodicidade = :periodicidade, dia_do_mes = :dia_do_mes
@@ -266,7 +266,7 @@ class Recorrencia
         ]);
     }
 
-    /** Retorna false se já existem eventos materializados (FK RESTRICT) ou se não foi salva. */
+    /** Retorna false se já existem ocorrências materializadas (FK RESTRICT) ou se não foi salvo. */
     public function apagar(): bool
     {
         if ($this->id === null) {
@@ -275,7 +275,7 @@ class Recorrencia
 
         $db = Db::con();
 
-        $sql = "DELETE FROM recorrencias
+        $sql = "DELETE FROM lancamentos
                 WHERE id = :id AND usuario_id = :usuario_id";
         $stmt = $db->prepare($sql);
 
@@ -293,7 +293,7 @@ class Recorrencia
     }
 
     /**
-     * Tira a recorrência de $anoMes ('YYYY-MM', um mês aberto onde ela aparece) em diante,
+     * Tira o lançamento de $anoMes ('YYYY-MM', um mês aberto onde ele aparece) em diante,
      * sem mexer no passado. Se não sobra nenhum mês antes dele, apaga de verdade;
      * senão ela passa a terminar no último dia do mês anterior.
      * Retorna 'apagada' ou 'encerrada'.
@@ -301,7 +301,7 @@ class Recorrencia
     public function removerAPartirDe(string $anoMes): string
     {
         if ($this->id === null) {
-            throw new InvalidArgumentException('Recorrência inválida.');
+            throw new InvalidArgumentException('Lançamento inválido.');
         }
 
         $mes = DateTimeImmutable::createFromFormat('!Y-m-d', $anoMes . '-01');
@@ -309,18 +309,18 @@ class Recorrencia
             throw new InvalidArgumentException('Mês inválido.');
         }
 
-        // Em mês fechado a linha da tela é um evento, não a recorrência
+        // Em mês fechado a linha da tela é uma ocorrência, não o lançamento.
         if (SaldoMensal::buscarPorMes($this->usuarioId, $anoMes)?->fechado === true) {
             throw new DomainException('Esse mês já está fechado: apague o lançamento do mês.');
         }
         if ($this->dataNoMes($anoMes) === null) {
-            throw new InvalidArgumentException('Esta recorrência não aparece nesse mês.');
+            throw new InvalidArgumentException('Este lançamento não aparece nesse mês.');
         }
 
         // Nenhum mês anterior sobraria: apagar de verdade
         if (substr($this->dataInicio, 0, 7) >= $anoMes) {
             if (!$this->apagar()) {
-                throw new DomainException('Esta recorrência já gerou eventos e não pode ser apagada.');
+                throw new DomainException('Este lançamento já gerou ocorrências e não pode ser apagado.');
             }
 
             return 'apagada';
@@ -342,7 +342,7 @@ class Recorrencia
 
         $sql = "SELECT id, usuario_id, categoria_id, nome, descricao, valor,
                        data_inicio, data_fim, periodicidade
-                FROM recorrencias
+                FROM lancamentos
                 WHERE id = :id AND usuario_id = :usuario_id
                 LIMIT 1";
         $stmt = $db->prepare($sql);
@@ -404,7 +404,7 @@ class Recorrencia
         }
 
         if ($this->periodicidade === 'unica') {
-            $this->dataFim = $this->dataInicio; // evento único: data_fim = data_inicio
+            $this->dataFim = $this->dataInicio; // lançamento único: data_fim = data_inicio
         } elseif ($this->dataFim !== null && $this->dataFim < $this->dataInicio) {
             throw new InvalidArgumentException('A data final não pode ser anterior à inicial.');
         }
@@ -415,8 +415,8 @@ class Recorrencia
     }
 
     /**
-     * Regra "mês fechado é fato": a recorrência não pode passar a cobrir
-     * um mês que já foi fechado, porque ninguém materializaria o evento.
+     * Regra "mês fechado é fato": o lançamento não pode passar a cobrir
+     * um mês que já foi fechado, porque ninguém materializaria a ocorrência.
      * Também respeita o hardcap na data de início.
      * $atual é o estado salvo no banco (null na criação).
      */
@@ -443,12 +443,12 @@ class Recorrencia
             throw new DomainException('O mês de início já está fechado.');
         }
 
-        // Fim estendido para frente, alcançando meses que já fecharam sem essa recorrência
+        // Fim estendido para frente, alcançando meses que já fecharam sem esse lançamento.
         if ($atual !== null && $atual->dataFim !== null) {
             $estendeu = $dataFim === null || $dataFim > $atual->dataFim;
 
             if ($estendeu && substr($atual->dataFim, 0, 7) <= $ultimo) {
-                throw new DomainException('Não é possível estender a recorrência para meses já fechados.');
+                throw new DomainException('Não é possível estender o lançamento para meses já fechados.');
             }
         }
     }

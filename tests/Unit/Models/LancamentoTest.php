@@ -5,21 +5,21 @@ declare(strict_types=1);
 namespace Tests\Unit\Models;
 
 use InvalidArgumentException;
-use Models\Recorrencia;
+use Models\Lancamento;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-final class RecorrenciaTest extends TestCase
+final class LancamentoTest extends TestCase
 {
     #[DataProvider('ocorrenciasMensais')]
     public function testCalculaDataDaOcorrenciaMensal(string $inicio, ?string $fim, string $mes, ?string $esperado): void
     {
-        $recorrencia = new Recorrencia(0, 1);
-        $recorrencia->dataInicio = $inicio;
-        $recorrencia->dataFim = $fim;
-        $recorrencia->periodicidade = 'mensal';
+        $lancamento = new Lancamento(0, 1);
+        $lancamento->dataInicio = $inicio;
+        $lancamento->dataFim = $fim;
+        $lancamento->periodicidade = 'mensal';
 
-        self::assertSame($esperado, $recorrencia->dataNoMes($mes));
+        self::assertSame($esperado, $lancamento->dataNoMes($mes));
     }
 
     public static function ocorrenciasMensais(): array
@@ -40,10 +40,10 @@ final class RecorrenciaTest extends TestCase
     #[DataProvider('valoresValidos')]
     public function testNormalizaValorESinal(string $tipo, string|int|float $valor, float $esperado): void
     {
-        $recorrencia = new Recorrencia(0, 1);
-        $recorrencia->definirValor($tipo, $valor);
+        $lancamento = new Lancamento(0, 1);
+        $lancamento->definirValor($tipo, $valor);
 
-        self::assertSame($esperado, $recorrencia->valor);
+        self::assertSame($esperado, $lancamento->valor);
     }
 
     public static function valoresValidos(): array
@@ -59,10 +59,10 @@ final class RecorrenciaTest extends TestCase
     #[DataProvider('valoresInvalidos')]
     public function testRejeitaValorInvalido(string $tipo, mixed $valor): void
     {
-        $recorrencia = new Recorrencia(0, 1);
+        $lancamento = new Lancamento(0, 1);
 
         $this->expectException(InvalidArgumentException::class);
-        $recorrencia->definirValor($tipo, $valor);
+        $lancamento->definirValor($tipo, $valor);
     }
 
     public static function valoresInvalidos(): array
@@ -78,24 +78,24 @@ final class RecorrenciaTest extends TestCase
 
     public function testNormalizaCamposTextuais(): void
     {
-        $recorrencia = new Recorrencia(0, 7);
-        $recorrencia->nome = '  Salário  ';
-        $recorrencia->descricao = '   ';
-        $recorrencia->dataInicio = '2026-01-05';
+        $lancamento = new Lancamento(0, 7);
+        $lancamento->nome = '  Salário  ';
+        $lancamento->descricao = '   ';
+        $lancamento->dataInicio = '2026-01-05';
 
-        self::assertSame('Salário', $recorrencia->nome);
-        self::assertNull($recorrencia->descricao);
-        self::assertSame(5, $recorrencia->diaDoMes);
-        self::assertSame(7, $recorrencia->usuarioId);
+        self::assertSame('Salário', $lancamento->nome);
+        self::assertNull($lancamento->descricao);
+        self::assertSame(5, $lancamento->diaDoMes);
+        self::assertSame(7, $lancamento->usuarioId);
     }
 
     #[DataProvider('datasInvalidas')]
     public function testRejeitaDatasInvalidas(string $data): void
     {
-        $recorrencia = new Recorrencia(0, 1);
+        $lancamento = new Lancamento(0, 1);
 
         $this->expectException(InvalidArgumentException::class);
-        $recorrencia->dataInicio = $data;
+        $lancamento->dataInicio = $data;
     }
 
     public static function datasInvalidas(): array
@@ -110,9 +110,9 @@ final class RecorrenciaTest extends TestCase
 
     public function testRejeitaPeriodicidadeInvalida(): void
     {
-        $recorrencia = new Recorrencia(0, 1);
+        $lancamento = new Lancamento(0, 1);
 
         $this->expectException(InvalidArgumentException::class);
-        $recorrencia->periodicidade = 'semanal';
+        $lancamento->periodicidade = 'semanal';
     }
 }
