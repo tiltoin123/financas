@@ -7,21 +7,34 @@ namespace Tests\Integration\Services;
 use Core\EmailException;
 use DateTimeImmutable;
 use Models\Usuario;
+use PHPUnit\Framework\TestCase;
 use Services\Aut;
 use Services\LimiteReenvioEmailException;
 use Services\ValidacaoEmail;
-use Tests\Support\DatabaseTestCase;
+use Tests\Support\DatabaseTestEnvironment;
 use Tests\Support\FakeEmail;
 
-final class ValidacaoEmailTest extends DatabaseTestCase
+final class ValidacaoEmailTest extends TestCase
 {
     private const SENHA = 'Senha@123';
     private DateTimeImmutable $agora;
+    private DatabaseTestEnvironment $database;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->database = new DatabaseTestEnvironment();
+        $this->database->setUp();
         $this->agora = new DateTimeImmutable('2026-11-30 12:00:00');
+    }
+
+    protected function tearDown(): void
+    {
+        try {
+            $this->database->tearDown();
+        } finally {
+            parent::tearDown();
+        }
     }
 
     public function testCadastroFicaPendenteEGeraTokenHasheado(): void
@@ -31,7 +44,7 @@ final class ValidacaoEmailTest extends DatabaseTestCase
 
         (new ValidacaoEmail($email, $this->agora))->enviarParaNovoCadastro($usuario);
 
-        $linha = $this->linhaUsuario($usuario->id);
+        $linha = $this->database->linhaUsuario($usuario->id);
         $token = $this->tokenEnviado($email);
 
         self::assertSame(Usuario::STATUS_PENDENTE, (int) $linha['status']);
@@ -50,7 +63,7 @@ final class ValidacaoEmailTest extends DatabaseTestCase
 
         self::assertTrue($servico->validarToken($token));
 
-        $linha = $this->linhaUsuario($usuario->id);
+        $linha = $this->database->linhaUsuario($usuario->id);
         self::assertSame(Usuario::STATUS_ATIVO, (int) $linha['status']);
         self::assertNull($linha['email_token_hash']);
         self::assertNull($linha['email_token_expiracao']);
@@ -69,7 +82,7 @@ final class ValidacaoEmailTest extends DatabaseTestCase
     {
         [$usuario, $email] = $this->usuarioComToken();
         $token = $this->tokenEnviado($email);
-        $this->pdo->prepare(
+        $this->database->pdo()->prepare(
             'UPDATE usuarios SET email_token_expiracao = :expiracao WHERE id = :id'
         )->execute([
             ':expiracao' => '2026-11-30 11:59:59',
@@ -77,14 +90,17 @@ final class ValidacaoEmailTest extends DatabaseTestCase
         ]);
 
         self::assertFalse((new ValidacaoEmail(new FakeEmail(), $this->agora))->validarToken($token));
-        self::assertSame(Usuario::STATUS_PENDENTE, (int) $this->linhaUsuario($usuario->id)['status']);
+        self::assertSame(
+            Usuario::STATUS_PENDENTE,
+            (int) $this->database->linhaUsuario($usuario->id)['status']
+        );
     }
 
     public function testRejeitaTokenNoInstanteExatoDaExpiracao(): void
     {
         [$usuario, $email] = $this->usuarioComToken();
         $token = $this->tokenEnviado($email);
-        $this->pdo->prepare(
+        $this->database->pdo()->prepare(
             'UPDATE usuarios SET email_token_expiracao = :expiracao WHERE id = :id'
         )->execute([
             ':expiracao' => '2026-11-30 12:00:00',
@@ -127,7 +143,7 @@ final class ValidacaoEmailTest extends DatabaseTestCase
         $usuario->salvar();
         self::assertTrue(Aut::login($usuario->getEmail(), self::SENHA));
 
-        $this->pdo->prepare('UPDATE usuarios SET status = :status WHERE id = :id')->execute([
+        $this->database->pdo()->prepare('UPDATE usuarios SET status = :status WHERE id = :id')->execute([
             ':status' => Usuario::STATUS_INATIVO,
             ':id' => $usuario->id,
         ]);
@@ -149,7 +165,10 @@ final class ValidacaoEmailTest extends DatabaseTestCase
         $novoToken = $this->tokenEnviado($novoEmail);
 
         self::assertNotSame($tokenAnterior, $novoToken);
-        self::assertSame(hash('sha256', $novoToken), $this->linhaUsuario($usuario->id)['email_token_hash']);
+        self::assertSame(
+            hash('sha256', $novoToken),
+            $this->database->linhaUsuario($usuario->id)['email_token_hash']
+        );
         self::assertFalse($servico->validarToken($tokenAnterior));
         self::assertTrue($servico->validarToken($novoToken));
     }
@@ -187,7 +206,7 @@ final class ValidacaoEmailTest extends DatabaseTestCase
             self::assertSame('SMTP indisponível.', $e->getMessage());
         }
 
-        $linha = $this->linhaUsuario($usuario->id);
+        $linha = $this->database->linhaUsuario($usuario->id);
         self::assertSame(Usuario::STATUS_PENDENTE, (int) $linha['status']);
         self::assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $linha['email_token_hash']);
         self::assertNotNull($linha['email_token_expiracao']);
@@ -237,7 +256,7 @@ final class ValidacaoEmailTest extends DatabaseTestCase
 
     private function permitirReenvio(int $usuarioId): void
     {
-        $this->pdo->prepare(
+        $this->database->pdo()->prepare(
             'UPDATE usuarios SET email_token_expiracao = :expiracao WHERE id = :id'
         )->execute([
             ':expiracao' => '2026-12-01 11:55:00',

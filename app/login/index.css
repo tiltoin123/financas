@@ -80,7 +80,7 @@ button:active:not(:disabled) { transform: translateY(1px); }
 button:disabled { opacity: .4; cursor: not-allowed; }
 
 /* ação principal */
-#nova, #salvar, #evento-salvar, #fechar-mes {
+#nova, #salvar, #evento-salvar, #fechar-mes, #logar, #salvar-nova-senha {
   color: var(--destaque-texto);
   background: var(--destaque);
   border-color: var(--destaque);
@@ -195,6 +195,24 @@ main > section {
   display: flex;
   flex-direction: column;
   gap: .75rem;
+}
+
+#login-form,
+#redefinicao-senha {
+  width: min(100%, 440px);
+  margin: auto;
+  padding: clamp(1rem, 4vw, 2rem);
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-grande);
+}
+
+#login-form button,
+#redefinicao-senha button {
+  width: 100%;
 }
 
 #navegacao {

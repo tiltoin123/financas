@@ -20,6 +20,9 @@ class Usuario
     private int $status;
     private ?string $emailTokenHash;
     private ?DateTimeImmutable $emailTokenExpiracao;
+    private ?string $senhaResetTokenHash;
+    private ?DateTimeImmutable $senhaResetTokenExpiracao;
+    private int $authVersion;
 
     public function __construct(
         ?int $id,
@@ -29,7 +32,10 @@ class Usuario
         bool $senhaHash = false,
         int $status = self::STATUS_ATIVO,
         ?string $emailTokenHash = null,
-        ?DateTimeImmutable $emailTokenExpiracao = null
+        ?DateTimeImmutable $emailTokenExpiracao = null,
+        ?string $senhaResetTokenHash = null,
+        ?DateTimeImmutable $senhaResetTokenExpiracao = null,
+        int $authVersion = 0
     ) {
         $this->id = $id;
         $this->setNome($nome);
@@ -38,6 +44,9 @@ class Usuario
         $this->setStatus($status);
         $this->emailTokenHash = $emailTokenHash;
         $this->emailTokenExpiracao = $emailTokenExpiracao;
+        $this->senhaResetTokenHash = $senhaResetTokenHash;
+        $this->senhaResetTokenExpiracao = $senhaResetTokenExpiracao;
+        $this->authVersion = $authVersion;
     }
 
     public function setNome(string $nome): void
@@ -104,6 +113,16 @@ class Usuario
         return $this->emailTokenExpiracao;
     }
 
+    public function getSenhaResetTokenExpiracao(): ?DateTimeImmutable
+    {
+        return $this->senhaResetTokenExpiracao;
+    }
+
+    public function getAuthVersion(): int
+    {
+        return $this->authVersion;
+    }
+
     private function validarSenha(string $senha): void
     {
         if (!preg_match(
@@ -141,7 +160,8 @@ class Usuario
     {
         $db = Db::con();
 
-        $sql = "SELECT id, nome, email, senha, email_token_hash, email_token_expiracao, status
+        $sql = "SELECT id, nome, email, senha, email_token_hash, email_token_expiracao,
+                       senha_reset_token_hash, senha_reset_token_expiracao, status, auth_version
                 FROM usuarios 
                 WHERE email = :email 
                 LIMIT 1";
@@ -162,7 +182,8 @@ class Usuario
     {
         $db = Db::con();
 
-        $sql = "SELECT id, nome, email, senha, email_token_hash, email_token_expiracao, status
+        $sql = "SELECT id, nome, email, senha, email_token_hash, email_token_expiracao,
+                       senha_reset_token_hash, senha_reset_token_expiracao, status, auth_version
                 FROM usuarios 
                 WHERE id = :id 
                 LIMIT 1";
@@ -188,10 +209,31 @@ class Usuario
         }
 
         $stmt = Db::con()->prepare(
-            'SELECT id, nome, email, senha, email_token_hash, email_token_expiracao, status
+            'SELECT id, nome, email, senha, email_token_hash, email_token_expiracao,
+                    senha_reset_token_hash, senha_reset_token_expiracao, status, auth_version
              FROM usuarios
              WHERE email_token_hash = :token_hash
                AND email_token_expiracao IS NOT NULL
+             LIMIT 1'
+        );
+        $stmt->execute([':token_hash' => $tokenHash]);
+        $data = $stmt->fetch();
+
+        return $data ? self::deLinha($data) : null;
+    }
+
+    public static function buscarPorTokenRedefinicaoSenha(string $tokenHash): ?self
+    {
+        if (!preg_match('/^[a-f0-9]{64}$/', $tokenHash)) {
+            return null;
+        }
+
+        $stmt = Db::con()->prepare(
+            'SELECT id, nome, email, senha, email_token_hash, email_token_expiracao,
+                    senha_reset_token_hash, senha_reset_token_expiracao, status, auth_version
+             FROM usuarios
+             WHERE senha_reset_token_hash = :token_hash
+               AND senha_reset_token_expiracao IS NOT NULL
              LIMIT 1'
         );
         $stmt->execute([':token_hash' => $tokenHash]);
@@ -217,9 +259,11 @@ class Usuario
 
         try {
             $sql = "INSERT INTO usuarios
-                        (nome, email, senha, email_token_hash, email_token_expiracao, status)
+                        (nome, email, senha, email_token_hash, email_token_expiracao,
+                         senha_reset_token_hash, senha_reset_token_expiracao, status, auth_version)
                     VALUES
-                        (:nome, :email, :senha, :email_token_hash, :email_token_expiracao, :status)";
+                        (:nome, :email, :senha, :email_token_hash, :email_token_expiracao,
+                         :senha_reset_token_hash, :senha_reset_token_expiracao, :status, :auth_version)";
 
             $stmt = $db->prepare($sql);
 
@@ -229,7 +273,10 @@ class Usuario
                 ':senha' => $this->senha,
                 ':email_token_hash' => $this->emailTokenHash,
                 ':email_token_expiracao' => $this->emailTokenExpiracao?->format('Y-m-d H:i:s'),
+                ':senha_reset_token_hash' => $this->senhaResetTokenHash,
+                ':senha_reset_token_expiracao' => $this->senhaResetTokenExpiracao?->format('Y-m-d H:i:s'),
                 ':status' => $this->status,
+                ':auth_version' => $this->authVersion,
             ]);
 
             if (!$ok) {
@@ -267,7 +314,10 @@ class Usuario
                 senha = :senha,
                 email_token_hash = :email_token_hash,
                 email_token_expiracao = :email_token_expiracao,
-                status = :status
+                senha_reset_token_hash = :senha_reset_token_hash,
+                senha_reset_token_expiracao = :senha_reset_token_expiracao,
+                status = :status,
+                auth_version = :auth_version
             WHERE id = :id";
 
         $stmt = $db->prepare($sql);
@@ -278,7 +328,10 @@ class Usuario
             ':senha' => $this->senha,
             ':email_token_hash' => $this->emailTokenHash,
             ':email_token_expiracao' => $this->emailTokenExpiracao?->format('Y-m-d H:i:s'),
+            ':senha_reset_token_hash' => $this->senhaResetTokenHash,
+            ':senha_reset_token_expiracao' => $this->senhaResetTokenExpiracao?->format('Y-m-d H:i:s'),
             ':status' => $this->status,
+            ':auth_version' => $this->authVersion,
             ':id'    => $this->id
         ]);
     }
@@ -357,10 +410,92 @@ class Usuario
         return true;
     }
 
+    public function definirTokenRedefinicaoSenha(string $tokenHash, DateTimeImmutable $expiracao): void
+    {
+        if ($this->id === null) {
+            throw new \DomainException('O usuário precisa estar salvo antes de receber um token.');
+        }
+        if ($this->status !== self::STATUS_ATIVO) {
+            throw new \DomainException('Somente usuários ativos podem redefinir a senha.');
+        }
+        if (!preg_match('/^[a-f0-9]{64}$/', $tokenHash)) {
+            throw new \InvalidArgumentException('Hash de token inválido.');
+        }
+
+        $stmt = Db::con()->prepare(
+            'UPDATE usuarios
+             SET senha_reset_token_hash = :token_hash,
+                 senha_reset_token_expiracao = :expiracao
+             WHERE id = :id AND status = :status'
+        );
+        $stmt->execute([
+            ':token_hash' => $tokenHash,
+            ':expiracao' => $expiracao->format('Y-m-d H:i:s'),
+            ':id' => $this->id,
+            ':status' => self::STATUS_ATIVO,
+        ]);
+
+        if ($stmt->rowCount() !== 1) {
+            throw new \DomainException('Não foi possível registrar a redefinição de senha.');
+        }
+
+        $this->senhaResetTokenHash = $tokenHash;
+        $this->senhaResetTokenExpiracao = $expiracao;
+    }
+
+    public function redefinirSenhaPorToken(
+        string $tokenHash,
+        string $novaSenha,
+        DateTimeImmutable $agora
+    ): bool {
+        if ($this->id === null || $this->status !== self::STATUS_ATIVO) {
+            return false;
+        }
+        if (!preg_match('/^[a-f0-9]{64}$/', $tokenHash)) {
+            return false;
+        }
+
+        $this->validarSenha($novaSenha);
+        $senhaHash = password_hash($novaSenha, PASSWORD_DEFAULT);
+
+        $stmt = Db::con()->prepare(
+            'UPDATE usuarios
+             SET senha = :senha,
+                 senha_reset_token_hash = NULL,
+                 senha_reset_token_expiracao = NULL,
+                 auth_version = auth_version + 1
+             WHERE id = :id
+               AND status = :status
+               AND senha_reset_token_hash = :token_hash
+               AND senha_reset_token_expiracao > :agora'
+        );
+        $stmt->execute([
+            ':senha' => $senhaHash,
+            ':id' => $this->id,
+            ':status' => self::STATUS_ATIVO,
+            ':token_hash' => $tokenHash,
+            ':agora' => $agora->format('Y-m-d H:i:s'),
+        ]);
+
+        if ($stmt->rowCount() !== 1) {
+            return false;
+        }
+
+        $this->senha = $senhaHash;
+        $this->senhaResetTokenHash = null;
+        $this->senhaResetTokenExpiracao = null;
+        $this->authVersion++;
+
+        return true;
+    }
+
     private static function deLinha(array $data): self
     {
         $expiracao = $data['email_token_expiracao'] !== null
             ? new DateTimeImmutable($data['email_token_expiracao'])
+            : null;
+        $senhaResetExpiracao = $data['senha_reset_token_expiracao'] !== null
+            ? new DateTimeImmutable($data['senha_reset_token_expiracao'])
             : null;
 
         return new self(
@@ -371,7 +506,10 @@ class Usuario
             true,
             (int) $data['status'],
             $data['email_token_hash'],
-            $expiracao
+            $expiracao,
+            $data['senha_reset_token_hash'],
+            $senhaResetExpiracao,
+            (int) $data['auth_version']
         );
     }
 }

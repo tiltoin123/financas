@@ -7,19 +7,17 @@ namespace Tests\Support;
 use Core\Config;
 use Core\Db;
 use PDO;
-use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use RuntimeException;
 
-abstract class DatabaseTestCase extends TestCase
+final class DatabaseTestEnvironment
 {
-    protected PDO $pdo;
+    private PDO $pdo;
     private array $configOriginal;
+    private string $lockName = '';
 
-    protected function setUp(): void
+    public function setUp(): void
     {
-        parent::setUp();
-
         $ambiente = parse_ini_file(TEST_ROOT . '/.env', false, INI_SCANNER_RAW);
         if (!is_array($ambiente)) {
             throw new RuntimeException('Não foi possível ler a configuração local para criar a conexão de teste.');
@@ -66,6 +64,13 @@ abstract class DatabaseTestCase extends TestCase
             throw new RuntimeException('Conexão recusada: banco de testes inesperado.');
         }
 
+        $this->lockName = $banco . '_usuarios_integration_tests';
+        $lock = $this->pdo->prepare('SELECT GET_LOCK(:lock_name, 30)');
+        $lock->execute([':lock_name' => $this->lockName]);
+        if ((int) $lock->fetchColumn() !== 1) {
+            throw new RuntimeException('Não foi possível obter o lock exclusivo do banco de testes.');
+        }
+
         $this->pdo->exec(
             'CREATE TABLE IF NOT EXISTS usuarios (
                 id INT NOT NULL AUTO_INCREMENT,
@@ -74,44 +79,68 @@ abstract class DatabaseTestCase extends TestCase
                 senha VARCHAR(255) NOT NULL,
                 email_token_hash CHAR(64) NULL,
                 email_token_expiracao DATETIME NULL,
+                senha_reset_token_hash CHAR(64) NULL,
+                senha_reset_token_expiracao DATETIME NULL,
                 status TINYINT UNSIGNED NOT NULL DEFAULT 1,
+                auth_version INT UNSIGNED NOT NULL DEFAULT 0,
                 PRIMARY KEY (id),
                 UNIQUE KEY email (email),
-                KEY idx_usuarios_email_token_hash (email_token_hash)
+                KEY idx_usuarios_email_token_hash (email_token_hash),
+                KEY idx_usuarios_senha_reset_token_hash (senha_reset_token_hash)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci'
         );
+
+        $this->pdo->exec((string) file_get_contents(
+            TEST_ROOT . '/database/migrations/20261130_validacao_email.sql'
+        ));
+        $this->pdo->exec((string) file_get_contents(
+            TEST_ROOT . '/database/migrations/20261201_redefinicao_senha.sql'
+        ));
 
         $db = new ReflectionClass(Db::class);
         $db->getProperty('instance')->setValue(null, $this->pdo);
 
         $config = new ReflectionClass(Config::class);
         $propriedade = $config->getProperty('data');
-        $this->configOriginal = $propriedade->getValue();
+        $this->configOriginal = $propriedade->getValue(null);
         $propriedade->setValue(null, [
             'APP_URL' => 'http://localhost/financas',
             'EMAIL_VALIDATION_TTL_MINUTES' => '1440',
             'EMAIL_VALIDATION_RESEND_INTERVAL_SECONDS' => '300',
+            'PASSWORD_RESET_TTL_MINUTES' => '30',
+            'PASSWORD_RESET_RESEND_INTERVAL_SECONDS' => '300',
         ]);
 
-        $this->pdo->exec('DELETE FROM usuarios');
         $_SESSION = [];
     }
 
-    protected function tearDown(): void
+    public function tearDown(): void
     {
-        $this->pdo->exec('DELETE FROM usuarios');
+        try {
+            $this->pdo->exec('DELETE FROM usuarios');
 
-        $config = new ReflectionClass(Config::class);
-        $config->getProperty('data')->setValue(null, $this->configOriginal);
+            $config = new ReflectionClass(Config::class);
+            $config->getProperty('data')->setValue(null, $this->configOriginal);
 
-        $db = new ReflectionClass(Db::class);
-        $db->getProperty('instance')->setValue(null, null);
+            $db = new ReflectionClass(Db::class);
+            $db->getProperty('instance')->setValue(null, null);
 
-        $_SESSION = [];
-        parent::tearDown();
+            $_SESSION = [];
+        } finally {
+            if ($this->lockName !== '') {
+                $lock = $this->pdo->prepare('SELECT RELEASE_LOCK(:lock_name)');
+                $lock->execute([':lock_name' => $this->lockName]);
+                $this->lockName = '';
+            }
+        }
     }
 
-    protected function linhaUsuario(int $id): array
+    public function pdo(): PDO
+    {
+        return $this->pdo;
+    }
+
+    public function linhaUsuario(int $id): array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM usuarios WHERE id = :id');
         $stmt->execute([':id' => $id]);

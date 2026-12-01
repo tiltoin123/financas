@@ -26,6 +26,7 @@ class Aut
         }
 
         $_SESSION['user_id'] = $usuario->id;
+        $_SESSION['auth_version'] = $usuario->getAuthVersion();
 
         return true;
     }
@@ -37,8 +38,14 @@ class Aut
         }
 
         $usuario = Usuario::buscarPorId((int) $_SESSION['user_id']);
-        if ($usuario === null || $usuario->getStatus() !== Usuario::STATUS_ATIVO) {
-            unset($_SESSION['user_id']);
+        $versaoSessao = isset($_SESSION['auth_version']) ? (int) $_SESSION['auth_version'] : null;
+        if (
+            $usuario === null
+            || $usuario->getStatus() !== Usuario::STATUS_ATIVO
+            || $versaoSessao === null
+            || $versaoSessao !== $usuario->getAuthVersion()
+        ) {
+            unset($_SESSION['user_id'], $_SESSION['auth_version']);
             return null;
         }
 
@@ -69,22 +76,22 @@ class Aut
 
         session_destroy();
     }
-    /** ID do usuário logado, lido da sessão (sem consultar o banco). Null se ninguém logou. */
+    /** ID do usuário autenticado, após validar status e versão da sessão. */
     public static function id(): ?int
     {
-        return isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null;
+        return self::user()?->id;
     }
 
     /** Para rotas protegidas: devolve o ID ou manda para o login. */
     public static function exigir(): int
     {
-        $id = self::id();
+        $usuario = self::user();
 
-        if ($id === null) {
+        if ($usuario === null) {
             header('Location: /login/index.php'); // ajuste para a rota real do seu login
             exit;
         }
 
-        return $id;
+        return $usuario->id;
     }
 }
