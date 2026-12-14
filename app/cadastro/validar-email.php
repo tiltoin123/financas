@@ -17,8 +17,8 @@ try {
 
 $titulo = $validado ? 'E-mail validado' : 'Link inválido ou expirado';
 $mensagem = $validado
-    ? 'Seu perfil foi ativado. Você já pode entrar no sistema.'
-    : 'Não foi possível validar este link. Solicite um novo e-mail de validação na tela de login.';
+    ? 'Seu e-mail foi validado. Você já pode entrar no sistema.'
+    : 'Não foi possível validar este link. Tente entrar novamente para solicitar outro e-mail de validação.';
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">

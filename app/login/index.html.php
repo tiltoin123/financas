@@ -24,7 +24,6 @@
         </div>
         <button id="logar" type="button">Entrar</button>
         <button id="esqueci-senha" type="button">Esqueci minha senha</button>
-        <button id="reenviar-validacao" type="button">Reenviar validação de e-mail</button>
         <p id="mensagem-login" role="status" hidden></p>
         <div id="cadastro">
             <p>Ainda não tem conta?</p>

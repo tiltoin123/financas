@@ -20,12 +20,7 @@ try {
         }
 
         // Functions::printJson(Functions::dd(Usuario::buscarPorEmail($email), 'alguma coisa', $email, $senha));
-        $logado = Aut::login($email, $senha);
-
-        if ($logado) {
-            $ret['success'] = true;
-            $ret['message'] = 'Login realizado com sucesso!';
-        }
+        $ret = Aut::autenticar($email, $senha);
     } else {
         $ret['success'] = true;
         $ret['message'] = 'Usuário já está logado.';

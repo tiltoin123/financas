@@ -1,4 +1,6 @@
 const tokenCsrf = document.querySelector('meta[name="csrf-token"]').content
+let chaveConclusaoEmail = null
+let consultaAlteracaoEmail = null
 
 const enviar = async (url, dados, elementoMensagem, botao) => {
   elementoMensagem.hidden = true
@@ -85,11 +87,78 @@ document.querySelector('#alterar-email')?.addEventListener('click', async (ocorr
     mensagem,
     ocorrencia.currentTarget
   )
-  if (resposta.success) setTimeout(() => window.location.reload(), 1200)
+  if (resposta.success) {
+    chaveConclusaoEmail = resposta.completionKey || null
+    document.querySelector('#alterar-email').disabled = true
+    iniciarConsultaAlteracaoEmail()
+  }
 })
+
+const concluirAlteracaoEmail = async () => {
+  const mensagem = document.querySelector('#mensagem-email')
+  if (!chaveConclusaoEmail) {
+    mensagem.textContent = 'Esta não é mais a tela que iniciou a troca. Cancele a solicitação e faça uma nova sem recarregar ou sair da página.'
+    mensagem.dataset.sucesso = 'false'
+    mensagem.hidden = false
+    return false
+  }
+
+  const botao = document.querySelector('#verificar-email') || document.querySelector('#alterar-email')
+  const resposta = await enviar(
+    './concluir-alteracao-email.php',
+    { completionKey: chaveConclusaoEmail },
+    mensagem,
+    botao
+  )
+  if (resposta.success) {
+    chaveConclusaoEmail = null
+    if (consultaAlteracaoEmail) clearInterval(consultaAlteracaoEmail)
+    setTimeout(() => {
+      window.location.href = '../login/index.php?email=' + encodeURIComponent(resposta.email)
+    }, 1500)
+    return true
+  }
+  return false
+}
+
+const verificarAlteracaoEmail = async () => {
+  const mensagem = document.querySelector('#mensagem-email')
+  try {
+    const response = await fetch('./estado-alteracao-email.php', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': tokenCsrf
+      },
+      body: '{}'
+    })
+    const resposta = await response.json()
+    if (!resposta.success) return
+    if (resposta.state === 'confirmada') await concluirAlteracaoEmail()
+    if (resposta.state === 'expirada') {
+      mensagem.textContent = 'A validação do novo e-mail expirou. Cancele a solicitação e faça uma nova.'
+      mensagem.dataset.sucesso = 'false'
+      mensagem.hidden = false
+      if (consultaAlteracaoEmail) clearInterval(consultaAlteracaoEmail)
+    }
+  } catch (error) {
+    console.error(error)
+  }
+}
+
+const iniciarConsultaAlteracaoEmail = () => {
+  if (consultaAlteracaoEmail) clearInterval(consultaAlteracaoEmail)
+  consultaAlteracaoEmail = setInterval(verificarAlteracaoEmail, 4000)
+}
+
+document.querySelector('#verificar-email')?.addEventListener('click', verificarAlteracaoEmail)
 
 document.querySelector('#cancelar-email')?.addEventListener('click', async (ocorrencia) => {
   if (!confirm('Cancelar a alteração de e-mail pendente?')) return
   const resposta = await enviar('./cancelar-alteracao-email.php', {}, document.querySelector('#mensagem-email'), ocorrencia.currentTarget)
-  if (resposta.success) setTimeout(() => window.location.reload(), 800)
+  if (resposta.success) {
+    chaveConclusaoEmail = null
+    if (consultaAlteracaoEmail) clearInterval(consultaAlteracaoEmail)
+    setTimeout(() => window.location.reload(), 800)
+  }
 })

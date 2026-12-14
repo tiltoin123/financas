@@ -80,8 +80,10 @@ final class DatabaseTestEnvironment
                 senha VARCHAR(255) NOT NULL,
                 email_token_hash CHAR(64) NULL,
                 email_token_expiracao DATETIME NULL,
+                email_validado_em DATETIME NULL,
                 email_alteracao_token_atual_hash CHAR(64) NULL,
                 email_alteracao_token_novo_hash CHAR(64) NULL,
+                email_alteracao_chave_conclusao_hash CHAR(64) NULL,
                 email_alteracao_atual_confirmado_em DATETIME NULL,
                 email_alteracao_novo_confirmado_em DATETIME NULL,
                 email_alteracao_expiracao DATETIME NULL,
@@ -89,6 +91,7 @@ final class DatabaseTestEnvironment
                 senha_reset_token_expiracao DATETIME NULL,
                 status TINYINT UNSIGNED NOT NULL DEFAULT 1,
                 auth_version INT UNSIGNED NOT NULL DEFAULT 0,
+                last_login DATETIME NULL,
                 PRIMARY KEY (id),
                 UNIQUE KEY email (email),
                 KEY idx_usuarios_email_token_hash (email_token_hash),
@@ -106,6 +109,9 @@ final class DatabaseTestEnvironment
         ));
         $this->pdo->exec((string) file_get_contents(
             TEST_ROOT . '/database/migrations/20261201_perfil_usuario.sql'
+        ));
+        $this->pdo->exec((string) file_get_contents(
+            TEST_ROOT . '/database/migrations/20261211_login_validacao_email.sql'
         ));
 
         // Garante isolamento mesmo quando uma execução anterior foi interrompida antes do tearDown().

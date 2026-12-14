@@ -25,6 +25,8 @@ class Usuario
     private int $authVersion;
     private ?string $emailPendente;
     private ?DateTimeImmutable $emailAlteracaoExpiracao;
+    private ?DateTimeImmutable $lastLogin;
+    private ?DateTimeImmutable $emailValidadoEm;
 
     public function __construct(
         ?int $id,
@@ -39,7 +41,10 @@ class Usuario
         ?DateTimeImmutable $senhaResetTokenExpiracao = null,
         int $authVersion = 0,
         ?string $emailPendente = null,
-        ?DateTimeImmutable $emailAlteracaoExpiracao = null
+        ?DateTimeImmutable $emailAlteracaoExpiracao = null,
+        ?DateTimeImmutable $lastLogin = null,
+        ?DateTimeImmutable $emailValidadoEm = null,
+        bool $emailValidadoPorPadrao = true
     ) {
         $this->id = $id;
         $this->setNome($nome);
@@ -53,6 +58,11 @@ class Usuario
         $this->authVersion = $authVersion;
         $this->emailPendente = $emailPendente;
         $this->emailAlteracaoExpiracao = $emailAlteracaoExpiracao;
+        $this->lastLogin = $lastLogin;
+        $this->emailValidadoEm = $emailValidadoEm
+            ?? ($id === null && $status === self::STATUS_ATIVO && $emailValidadoPorPadrao
+                ? new DateTimeImmutable('now')
+                : null);
     }
 
     public function setNome(string $nome): void
@@ -132,6 +142,21 @@ class Usuario
         return $this->emailAlteracaoExpiracao;
     }
 
+    public function getLastLogin(): ?DateTimeImmutable
+    {
+        return $this->lastLogin;
+    }
+
+    public function getEmailValidadoEm(): ?DateTimeImmutable
+    {
+        return $this->emailValidadoEm;
+    }
+
+    public function emailEstaValidado(): bool
+    {
+        return $this->emailValidadoEm !== null;
+    }
+
     private function validarSenha(string $senha): void
     {
         if (!preg_match(
@@ -170,6 +195,7 @@ class Usuario
         $db = Db::con();
 
         $sql = "SELECT id, nome, email, email_pendente, senha, email_token_hash, email_token_expiracao,
+                       email_validado_em, last_login,
                        email_alteracao_expiracao,
                        senha_reset_token_hash, senha_reset_token_expiracao, status, auth_version
                 FROM usuarios 
@@ -193,6 +219,7 @@ class Usuario
         $db = Db::con();
 
         $sql = "SELECT id, nome, email, email_pendente, senha, email_token_hash, email_token_expiracao,
+                       email_validado_em, last_login,
                        email_alteracao_expiracao,
                        senha_reset_token_hash, senha_reset_token_expiracao, status, auth_version
                 FROM usuarios 
@@ -221,6 +248,7 @@ class Usuario
 
         $stmt = Db::con()->prepare(
             'SELECT id, nome, email, senha, email_token_hash, email_token_expiracao,
+                    email_validado_em, last_login,
                     senha_reset_token_hash, senha_reset_token_expiracao, status, auth_version
              FROM usuarios
              WHERE email_token_hash = :token_hash
@@ -241,6 +269,7 @@ class Usuario
 
         $stmt = Db::con()->prepare(
             'SELECT id, nome, email, senha, email_token_hash, email_token_expiracao,
+                    email_validado_em, last_login,
                     senha_reset_token_hash, senha_reset_token_expiracao, status, auth_version
              FROM usuarios
              WHERE senha_reset_token_hash = :token_hash
@@ -314,8 +343,8 @@ class Usuario
     public function iniciarAlteracaoEmail(
         string $novoEmail,
         string $senhaAtual,
-        string $tokenAtualHash,
         string $tokenNovoHash,
+        string $chaveConclusaoHash,
         DateTimeImmutable $expiracao,
         DateTimeImmutable $agora
     ): void {
@@ -331,11 +360,8 @@ class Usuario
         if (self::buscarPorEmail($novoEmail) !== null) {
             throw new \DomainException('Não foi possível utilizar o e-mail informado.');
         }
-        self::validarHashToken($tokenAtualHash);
         self::validarHashToken($tokenNovoHash);
-        if (hash_equals($tokenAtualHash, $tokenNovoHash)) {
-            throw new \InvalidArgumentException('Os tokens da alteração devem ser diferentes.');
-        }
+        self::validarHashToken($chaveConclusaoHash);
         if ($expiracao <= $agora) {
             throw new \InvalidArgumentException('Expiração da alteração de e-mail inválida.');
         }
@@ -353,8 +379,9 @@ class Usuario
         $stmt = Db::con()->prepare(
             'UPDATE usuarios
              SET email_pendente = :email_pendente,
-                 email_alteracao_token_atual_hash = :token_atual,
+                  email_alteracao_token_atual_hash = NULL,
                  email_alteracao_token_novo_hash = :token_novo,
+                  email_alteracao_chave_conclusao_hash = :chave_conclusao,
                  email_alteracao_atual_confirmado_em = NULL,
                  email_alteracao_novo_confirmado_em = NULL,
                  email_alteracao_expiracao = :expiracao
@@ -362,8 +389,8 @@ class Usuario
         );
         $stmt->execute([
             ':email_pendente' => $novoEmail,
-            ':token_atual' => $tokenAtualHash,
             ':token_novo' => $tokenNovoHash,
+            ':chave_conclusao' => $chaveConclusaoHash,
             ':expiracao' => $expiracao->format('Y-m-d H:i:s'),
             ':id' => $this->id,
             ':status' => self::STATUS_ATIVO,
@@ -376,93 +403,108 @@ class Usuario
         $this->emailAlteracaoExpiracao = $expiracao;
     }
 
-    public static function confirmarAlteracaoEmail(
-        string $tipo,
-        string $tokenHash,
-        DateTimeImmutable $agora
-    ): bool {
-        if (!in_array($tipo, ['atual', 'novo'], true)) {
-            return false;
-        }
+    public static function confirmarNovoEmail(string $tokenHash, DateTimeImmutable $agora): bool
+    {
         if (!preg_match('/^[a-f0-9]{64}$/', $tokenHash)) {
             return false;
         }
 
+        $stmt = Db::con()->prepare(
+            'UPDATE usuarios
+             SET email_alteracao_novo_confirmado_em = :confirmado_em,
+                 email_alteracao_token_novo_hash = NULL
+             WHERE email_alteracao_token_novo_hash = :token_hash
+               AND email_pendente IS NOT NULL
+               AND email_alteracao_expiracao > :agora_limite
+               AND email_alteracao_novo_confirmado_em IS NULL
+               AND status = :status'
+        );
+        $stmt->execute([
+            ':confirmado_em' => $agora->format('Y-m-d H:i:s'),
+            ':agora_limite' => $agora->format('Y-m-d H:i:s'),
+            ':token_hash' => $tokenHash,
+            ':status' => self::STATUS_ATIVO,
+        ]);
+
+        return $stmt->rowCount() === 1;
+    }
+
+    public function estadoAlteracaoEmail(DateTimeImmutable $agora): string
+    {
+        if ($this->id === null) {
+            return 'ausente';
+        }
+        $stmt = Db::con()->prepare(
+            'SELECT email_pendente, email_alteracao_novo_confirmado_em, email_alteracao_expiracao
+             FROM usuarios WHERE id = :id LIMIT 1'
+        );
+        $stmt->execute([':id' => $this->id]);
+        $linha = $stmt->fetch();
+        if (!$linha || $linha['email_pendente'] === null) {
+            return 'ausente';
+        }
+        if ($linha['email_alteracao_expiracao'] === null
+            || new DateTimeImmutable($linha['email_alteracao_expiracao']) <= $agora) {
+            return 'expirada';
+        }
+        return $linha['email_alteracao_novo_confirmado_em'] !== null ? 'confirmada' : 'aguardando';
+    }
+
+    public function concluirAlteracaoEmail(string $chaveConclusaoHash, DateTimeImmutable $agora): ?string
+    {
+        $this->exigirUsuarioSalvoEAtivo();
+        self::validarHashToken($chaveConclusaoHash);
         $db = Db::con();
         $db->beginTransaction();
         try {
-            $colunaToken = $tipo === 'atual'
-                ? 'email_alteracao_token_atual_hash'
-                : 'email_alteracao_token_novo_hash';
-            $colunaConfirmacao = $tipo === 'atual'
-                ? 'email_alteracao_atual_confirmado_em'
-                : 'email_alteracao_novo_confirmado_em';
-
             $stmt = $db->prepare(
-                "SELECT id FROM usuarios
-                 WHERE {$colunaToken} = :token_hash
+                'SELECT email_pendente FROM usuarios
+                 WHERE id = :id
                    AND email_pendente IS NOT NULL
+                   AND email_alteracao_chave_conclusao_hash = :chave
+                   AND email_alteracao_novo_confirmado_em IS NOT NULL
                    AND email_alteracao_expiracao > :agora
                    AND status = :status
-                 LIMIT 1 FOR UPDATE"
+                 LIMIT 1 FOR UPDATE'
             );
             $stmt->execute([
-                ':token_hash' => $tokenHash,
+                ':id' => $this->id,
+                ':chave' => $chaveConclusaoHash,
                 ':agora' => $agora->format('Y-m-d H:i:s'),
                 ':status' => self::STATUS_ATIVO,
             ]);
-            $usuarioId = $stmt->fetchColumn();
-            if ($usuarioId === false) {
+            $novoEmail = $stmt->fetchColumn();
+            if ($novoEmail === false) {
                 $db->rollBack();
-                return false;
-            }
-
-            $stmt = $db->prepare(
-                "UPDATE usuarios
-                 SET {$colunaConfirmacao} = :agora, {$colunaToken} = NULL
-                 WHERE id = :id AND {$colunaToken} = :token_hash"
-            );
-            $stmt->execute([
-                ':agora' => $agora->format('Y-m-d H:i:s'),
-                ':id' => (int) $usuarioId,
-                ':token_hash' => $tokenHash,
-            ]);
-            if ($stmt->rowCount() !== 1) {
-                $db->rollBack();
-                return false;
+                return null;
             }
 
             $concluir = $db->prepare(
                 'UPDATE usuarios
                  SET email = email_pendente,
                      email_pendente = NULL,
+                     email_validado_em = email_alteracao_novo_confirmado_em,
                      email_alteracao_token_atual_hash = NULL,
                      email_alteracao_token_novo_hash = NULL,
+                     email_alteracao_chave_conclusao_hash = NULL,
                      email_alteracao_atual_confirmado_em = NULL,
                      email_alteracao_novo_confirmado_em = NULL,
                      email_alteracao_expiracao = NULL,
                      auth_version = auth_version + 1
-                 WHERE id = :id
-                   AND email_alteracao_atual_confirmado_em IS NOT NULL
-                   AND email_alteracao_novo_confirmado_em IS NOT NULL
-                   AND email_alteracao_expiracao > :agora'
+                 WHERE id = :id'
             );
             try {
-                $concluir->execute([
-                    ':id' => (int) $usuarioId,
-                    ':agora' => $agora->format('Y-m-d H:i:s'),
-                ]);
+                $concluir->execute([':id' => $this->id]);
             } catch (PDOException $e) {
                 if ((int) ($e->errorInfo[1] ?? 0) !== 1062) {
                     throw $e;
                 }
-                self::limparAlteracaoEmailNoBanco((int) $usuarioId);
+                self::limparAlteracaoEmailNoBanco($this->id);
                 $db->commit();
-                return false;
+                return null;
             }
-
             $db->commit();
-            return true;
+            return (string) $novoEmail;
         } catch (Throwable $e) {
             if ($db->inTransaction()) {
                 $db->rollBack();
@@ -491,11 +533,11 @@ class Usuario
 
         try {
             $sql = "INSERT INTO usuarios
-                        (nome, email, senha, email_token_hash, email_token_expiracao,
-                         senha_reset_token_hash, senha_reset_token_expiracao, status, auth_version)
+                        (nome, email, senha, email_token_hash, email_token_expiracao, email_validado_em,
+                         senha_reset_token_hash, senha_reset_token_expiracao, status, auth_version, last_login)
                     VALUES
-                        (:nome, :email, :senha, :email_token_hash, :email_token_expiracao,
-                         :senha_reset_token_hash, :senha_reset_token_expiracao, :status, :auth_version)";
+                        (:nome, :email, :senha, :email_token_hash, :email_token_expiracao, :email_validado_em,
+                         :senha_reset_token_hash, :senha_reset_token_expiracao, :status, :auth_version, :last_login)";
 
             $stmt = $db->prepare($sql);
 
@@ -505,10 +547,12 @@ class Usuario
                 ':senha' => $this->senha,
                 ':email_token_hash' => $this->emailTokenHash,
                 ':email_token_expiracao' => $this->emailTokenExpiracao?->format('Y-m-d H:i:s'),
+                ':email_validado_em' => $this->emailValidadoEm?->format('Y-m-d H:i:s'),
                 ':senha_reset_token_hash' => $this->senhaResetTokenHash,
                 ':senha_reset_token_expiracao' => $this->senhaResetTokenExpiracao?->format('Y-m-d H:i:s'),
                 ':status' => $this->status,
                 ':auth_version' => $this->authVersion,
+                ':last_login' => $this->lastLogin?->format('Y-m-d H:i:s'),
             ]);
 
             if (!$ok) {
@@ -546,10 +590,12 @@ class Usuario
                 senha = :senha,
                 email_token_hash = :email_token_hash,
                 email_token_expiracao = :email_token_expiracao,
+                 email_validado_em = :email_validado_em,
                 senha_reset_token_hash = :senha_reset_token_hash,
                 senha_reset_token_expiracao = :senha_reset_token_expiracao,
                 status = :status,
-                auth_version = :auth_version
+                 auth_version = :auth_version,
+                 last_login = :last_login
             WHERE id = :id";
 
         $stmt = $db->prepare($sql);
@@ -560,10 +606,12 @@ class Usuario
             ':senha' => $this->senha,
             ':email_token_hash' => $this->emailTokenHash,
             ':email_token_expiracao' => $this->emailTokenExpiracao?->format('Y-m-d H:i:s'),
+            ':email_validado_em' => $this->emailValidadoEm?->format('Y-m-d H:i:s'),
             ':senha_reset_token_hash' => $this->senhaResetTokenHash,
             ':senha_reset_token_expiracao' => $this->senhaResetTokenExpiracao?->format('Y-m-d H:i:s'),
             ':status' => $this->status,
             ':auth_version' => $this->authVersion,
+            ':last_login' => $this->lastLogin?->format('Y-m-d H:i:s'),
             ':id'    => $this->id
         ]);
     }
@@ -590,45 +638,54 @@ class Usuario
             'UPDATE usuarios
              SET email_token_hash = :token_hash,
                  email_token_expiracao = :expiracao
-             WHERE id = :id AND status = :status'
+             WHERE id = :id
+               AND status IN (:ativo, :pendente)
+               AND email_validado_em IS NULL'
         );
         $stmt->execute([
             ':token_hash' => $tokenHash,
             ':expiracao' => $expiracao->format('Y-m-d H:i:s'),
             ':id' => $this->id,
-            ':status' => self::STATUS_PENDENTE,
+            ':ativo' => self::STATUS_ATIVO,
+            ':pendente' => self::STATUS_PENDENTE,
         ]);
 
         if ($stmt->rowCount() !== 1) {
-            throw new \DomainException('Somente usuários pendentes podem receber token de validação.');
+            throw new \DomainException('Somente usuários com e-mail não validado podem receber token de validação.');
         }
 
         $this->emailTokenHash = $tokenHash;
         $this->emailTokenExpiracao = $expiracao;
     }
 
-    public function ativarPorToken(string $tokenHash, DateTimeImmutable $agora): bool
+    public function validarEmailPorToken(string $tokenHash, DateTimeImmutable $agora): bool
     {
-        if ($this->id === null || $this->status !== self::STATUS_PENDENTE) {
+        if ($this->id === null || $this->emailValidadoEm !== null
+            || !in_array($this->status, [self::STATUS_ATIVO, self::STATUS_PENDENTE], true)) {
             return false;
         }
 
         $stmt = Db::con()->prepare(
             'UPDATE usuarios
-             SET status = :ativo,
+             SET status = CASE WHEN status = :pendente_case THEN :ativo ELSE status END,
+                 email_validado_em = :validado_em,
                  email_token_hash = NULL,
                  email_token_expiracao = NULL
              WHERE id = :id
-               AND status = :pendente
+               AND status IN (:ativo_atual, :pendente_filtro)
+               AND email_validado_em IS NULL
                AND email_token_hash = :token_hash
-               AND email_token_expiracao > :agora'
+               AND email_token_expiracao > :agora_limite'
         );
         $stmt->execute([
             ':ativo' => self::STATUS_ATIVO,
+            ':ativo_atual' => self::STATUS_ATIVO,
             ':id' => $this->id,
-            ':pendente' => self::STATUS_PENDENTE,
+            ':pendente_case' => self::STATUS_PENDENTE,
+            ':pendente_filtro' => self::STATUS_PENDENTE,
             ':token_hash' => $tokenHash,
-            ':agora' => $agora->format('Y-m-d H:i:s'),
+            ':validado_em' => $agora->format('Y-m-d H:i:s'),
+            ':agora_limite' => $agora->format('Y-m-d H:i:s'),
         ]);
 
         if ($stmt->rowCount() !== 1) {
@@ -636,10 +693,31 @@ class Usuario
         }
 
         $this->status = self::STATUS_ATIVO;
+        $this->emailValidadoEm = $agora;
         $this->emailTokenHash = null;
         $this->emailTokenExpiracao = null;
 
         return true;
+    }
+
+    public function registrarLogin(DateTimeImmutable $agora): bool
+    {
+        if ($this->id === null || $this->status !== self::STATUS_ATIVO || !$this->emailEstaValidado()) {
+            return false;
+        }
+        $stmt = Db::con()->prepare(
+            'UPDATE usuarios SET last_login = :agora
+             WHERE id = :id AND status = :status AND email_validado_em IS NOT NULL'
+        );
+        $ok = $stmt->execute([
+            ':agora' => $agora->format('Y-m-d H:i:s'),
+            ':id' => $this->id,
+            ':status' => self::STATUS_ATIVO,
+        ]);
+        if ($ok) {
+            $this->lastLogin = $agora;
+        }
+        return $ok;
     }
 
     public function definirTokenRedefinicaoSenha(string $tokenHash, DateTimeImmutable $expiracao): void
@@ -732,6 +810,12 @@ class Usuario
         $emailAlteracaoExpiracao = ($data['email_alteracao_expiracao'] ?? null) !== null
             ? new DateTimeImmutable($data['email_alteracao_expiracao'])
             : null;
+        $lastLogin = ($data['last_login'] ?? null) !== null
+            ? new DateTimeImmutable($data['last_login'])
+            : null;
+        $emailValidadoEm = ($data['email_validado_em'] ?? null) !== null
+            ? new DateTimeImmutable($data['email_validado_em'])
+            : null;
 
         return new self(
             (int) $data['id'],
@@ -746,7 +830,10 @@ class Usuario
             $senhaResetExpiracao,
             (int) $data['auth_version'],
             $data['email_pendente'] ?? null,
-            $emailAlteracaoExpiracao
+            $emailAlteracaoExpiracao,
+            $lastLogin,
+            $emailValidadoEm,
+            false
         );
     }
 
@@ -780,6 +867,7 @@ class Usuario
              SET email_pendente = NULL,
                  email_alteracao_token_atual_hash = NULL,
                  email_alteracao_token_novo_hash = NULL,
+                  email_alteracao_chave_conclusao_hash = NULL,
                  email_alteracao_atual_confirmado_em = NULL,
                  email_alteracao_novo_confirmado_em = NULL,
                  email_alteracao_expiracao = NULL

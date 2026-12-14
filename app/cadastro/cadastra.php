@@ -4,7 +4,6 @@ require_once "../../core/bootstrap.php";
 
 use Core\Usuario;
 use Models\Categoria;
-use Services\ValidacaoEmail;
 
 
 header('Content-Type: application/json');
@@ -28,20 +27,16 @@ try {
         $email,
         $senha,
         false,
-        Usuario::STATUS_PENDENTE
+        Usuario::STATUS_ATIVO,
+        emailValidadoPorPadrao: false
     );
     $usuario->salvar();
     Categoria::criarPadrao($usuario->id);
 
-    try {
-        (new ValidacaoEmail())->enviarParaNovoCadastro($usuario);
-        $mensagem = 'Usuário cadastrado. Enviamos um link de validação para o seu e-mail.';
-    } catch (Throwable $e) {
-        error_log($e->getMessage());
-        $mensagem = 'Usuário cadastrado, mas não foi possível enviar o e-mail de validação. Solicite um novo envio na tela de login.';
-    }
-
-    $ret = ['success' => true, 'message' => $mensagem];
+    $ret = [
+        'success' => true,
+        'message' => 'Usuário cadastrado com sucesso. No primeiro acesso, enviaremos um link para validar seu e-mail.'
+    ];
 } catch (Throwable $e) {
     error_log($e->getMessage());
     $ret = [

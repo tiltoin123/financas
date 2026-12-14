@@ -48,13 +48,16 @@ $h = fn(?string $valor): string => htmlspecialchars((string) $valor, ENT_QUOTES,
         <section>
             <h2>E-mail</h2>
             <p>E-mail atual: <strong><?= $h($usuario->getEmail()) ?></strong></p>
+            <p class="aviso"><strong>Importante:</strong> trocar o e-mail exige validar o novo endereço. Depois de solicitar, mantenha esta página aberta e acesse o link enviado. A troca só será efetivada após essa validação.</p>
 
             <?php if ($usuario->getEmailPendente() !== null): ?>
                 <div class="pendente">
-                    <p>Alteração aguardando confirmação para <strong><?= $h($usuario->getEmailPendente()) ?></strong>.</p>
+                    <p>Alteração aguardando validação para <strong><?= $h($usuario->getEmailPendente()) ?></strong>.</p>
+                    <small>Se você recarregou ou saiu da tela que iniciou a solicitação, cancele e solicite novamente para concluir com segurança.</small>
                     <?php if ($usuario->getEmailAlteracaoExpiracao() !== null): ?>
                         <small>Os links expiram em <?= $h($usuario->getEmailAlteracaoExpiracao()->format('d/m/Y H:i')) ?>.</small>
                     <?php endif; ?>
+                    <button id="verificar-email" type="button">Já validei o novo e-mail</button>
                     <button id="cancelar-email" class="perigo" type="button">Cancelar alteração</button>
                 </div>
             <?php endif; ?>

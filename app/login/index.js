@@ -2,6 +2,7 @@ const loga = async () => {
 
   const email = document.querySelector('#email')?.value
   const senha = document.querySelector('#senha')?.value
+  const mensagem = document.querySelector('#mensagem-login')
 
   if (!email || !senha) {
     alert('Preencha todos os campos')
@@ -29,7 +30,9 @@ const loga = async () => {
       return
     }
 
-    alert(data.message)
+    mensagem.textContent = data.message || 'Não foi possível realizar o login.'
+    mensagem.dataset.sucesso = 'false'
+    mensagem.hidden = false
 
   } catch (error) {
     console.error(error)
@@ -38,36 +41,6 @@ const loga = async () => {
 }
 
 document.querySelector('#logar').addEventListener('click', loga)
-
-const reenviarValidacao = async () => {
-  const email = document.querySelector('#email')?.value
-  const mensagem = document.querySelector('#mensagem-login')
-
-  if (!email) {
-    alert('Informe o e-mail da conta.')
-    return
-  }
-
-  try {
-    const response = await fetch('../cadastro/reenviar-validacao.php', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
-      },
-      body: JSON.stringify({ email })
-    })
-    const data = await response.json()
-
-    mensagem.textContent = data.message || 'Solicitação processada.'
-    mensagem.hidden = false
-  } catch (error) {
-    console.error(error)
-    alert('Erro ao solicitar um novo e-mail de validação.')
-  }
-}
-
-document.querySelector('#reenviar-validacao').addEventListener('click', reenviarValidacao)
 
 const solicitarRedefinicao = async () => {
   const email = document.querySelector('#email')?.value

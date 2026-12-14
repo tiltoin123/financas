@@ -152,6 +152,54 @@ final class ValidacaoEmailTest extends TestCase
         self::assertArrayNotHasKey('user_id', $_SESSION);
     }
 
+    public function testPrimeiroLoginEnviaValidacaoEBloqueiaSessao(): void
+    {
+        $usuario = new Usuario(
+            null,
+            'Usuário Novo',
+            'primeiro-login@example.test',
+            self::SENHA,
+            emailValidadoPorPadrao: false
+        );
+        $usuario->salvar();
+        $email = new FakeEmail();
+
+        $resultado = Aut::autenticar(
+            $usuario->getEmail(),
+            self::SENHA,
+            new ValidacaoEmail($email, $this->agora),
+            $this->agora
+        );
+
+        self::assertFalse($resultado['success']);
+        self::assertSame('EMAIL_VALIDATION_REQUIRED', $resultado['code']);
+        self::assertArrayNotHasKey('user_id', $_SESSION);
+        self::assertNull($this->database->linhaUsuario($usuario->id)['last_login']);
+        self::assertCount(1, $email->mensagens);
+    }
+
+    public function testLoginDepoisDaValidacaoRegistraUltimoAcesso(): void
+    {
+        $usuario = new Usuario(
+            null,
+            'Usuário Novo',
+            'login-validado@example.test',
+            self::SENHA,
+            emailValidadoPorPadrao: false
+        );
+        $usuario->salvar();
+        $email = new FakeEmail();
+        $servico = new ValidacaoEmail($email, $this->agora);
+        $servico->enviarParaNovoCadastro($usuario);
+        self::assertTrue($servico->validarToken($this->tokenEnviado($email)));
+
+        $resultado = Aut::autenticar($usuario->getEmail(), self::SENHA, $servico, $this->agora);
+
+        self::assertTrue($resultado['success']);
+        self::assertSame($usuario->id, $_SESSION['user_id']);
+        self::assertSame('2026-11-30 12:00:00', $this->database->linhaUsuario($usuario->id)['last_login']);
+    }
+
     public function testReenvioInvalidaTokenAnteriorEGeraOutro(): void
     {
         [$usuario, $email] = $this->usuarioComToken();

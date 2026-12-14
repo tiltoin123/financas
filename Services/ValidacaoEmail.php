@@ -27,7 +27,8 @@ class ValidacaoEmail
     {
         $usuario = Usuario::buscarPorEmail($email);
 
-        if ($usuario === null || $usuario->getStatus() !== Usuario::STATUS_PENDENTE) {
+        if ($usuario === null || $usuario->emailEstaValidado()
+            || !in_array($usuario->getStatus(), [Usuario::STATUS_ATIVO, Usuario::STATUS_PENDENTE], true)) {
             return false;
         }
 
@@ -46,7 +47,8 @@ class ValidacaoEmail
         $tokenHash = hash('sha256', $token);
         $usuario = Usuario::buscarPorTokenEmail($tokenHash);
 
-        if ($usuario === null || $usuario->getStatus() !== Usuario::STATUS_PENDENTE) {
+        if ($usuario === null || $usuario->emailEstaValidado()
+            || !in_array($usuario->getStatus(), [Usuario::STATUS_ATIVO, Usuario::STATUS_PENDENTE], true)) {
             return false;
         }
 
@@ -55,13 +57,14 @@ class ValidacaoEmail
             return false;
         }
 
-        return $usuario->ativarPorToken($tokenHash, $this->agora());
+        return $usuario->validarEmailPorToken($tokenHash, $this->agora());
     }
 
     private function gerarPersistirEEnviar(Usuario $usuario): void
     {
-        if ($usuario->getStatus() !== Usuario::STATUS_PENDENTE) {
-            throw new DomainException('Somente usuários pendentes podem validar o e-mail.');
+        if ($usuario->emailEstaValidado()
+            || !in_array($usuario->getStatus(), [Usuario::STATUS_ATIVO, Usuario::STATUS_PENDENTE], true)) {
+            throw new DomainException('Somente usuários com e-mail não validado podem receber a validação.');
         }
 
         $token = bin2hex(random_bytes(32));
@@ -70,7 +73,7 @@ class ValidacaoEmail
 
         $link = $this->linkValidacao($token);
         $conteudo = '<p>Olá, ' . htmlspecialchars($usuario->getNome(), ENT_QUOTES | ENT_HTML5, 'UTF-8') . '.</p>'
-            . '<p>Confirme seu endereço de e-mail para ativar sua conta:</p>'
+            . '<p>Confirme seu endereço de e-mail para acessar sua conta:</p>'
             . '<p><a href="' . htmlspecialchars($link, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '">Validar meu e-mail</a></p>'
             . '<p>Este link expira em ' . $this->ttlMinutos() . ' minutos.</p>';
 

@@ -94,31 +94,37 @@ final class UsuarioPerfilTest extends TestCase
     public function testSolicitacaoArmazenaSomenteHashesENaoTrocaEmailImediatamente(): void
     {
         $usuario = $this->novoUsuario();
-        [$tokenAtual, $tokenNovo] = $this->iniciarAlteracao($usuario);
+        [$tokenNovo, $chaveConclusao] = $this->iniciarAlteracao($usuario);
         $linha = $this->database->linhaUsuario($usuario->id);
 
         self::assertSame('novo@example.test', $linha['email_pendente']);
         self::assertSame($usuario->getEmail(), $linha['email']);
-        self::assertSame(hash('sha256', $tokenAtual), $linha['email_alteracao_token_atual_hash']);
+        self::assertNull($linha['email_alteracao_token_atual_hash']);
         self::assertSame(hash('sha256', $tokenNovo), $linha['email_alteracao_token_novo_hash']);
-        self::assertNotSame($tokenAtual, $linha['email_alteracao_token_atual_hash']);
+        self::assertSame(hash('sha256', $chaveConclusao), $linha['email_alteracao_chave_conclusao_hash']);
         self::assertSame('2026-12-01 12:30:00', $linha['email_alteracao_expiracao']);
     }
 
-    public function testTrocaEmailSomenteDepoisDasDuasConfirmacoesEInvalidaSessao(): void
+    public function testLinkApenasConfirmaETelaOriginalConcluiAAlteracao(): void
     {
         $usuario = $this->novoUsuario();
         self::assertTrue(Aut::login($usuario->getEmail(), self::SENHA_ATUAL));
-        [$tokenAtual, $tokenNovo] = $this->iniciarAlteracao($usuario);
+        [$tokenNovo, $chaveConclusao] = $this->iniciarAlteracao($usuario);
 
-        self::assertTrue(Usuario::confirmarAlteracaoEmail('novo', hash('sha256', $tokenNovo), $this->agora));
+        self::assertTrue(Usuario::confirmarNovoEmail(hash('sha256', $tokenNovo), $this->agora));
         $linha = $this->database->linhaUsuario($usuario->id);
         self::assertSame($usuario->getEmail(), $linha['email']);
         self::assertNotNull($linha['email_alteracao_novo_confirmado_em']);
+        self::assertSame('confirmada', $usuario->estadoAlteracaoEmail($this->agora));
 
-        self::assertTrue(Usuario::confirmarAlteracaoEmail('atual', hash('sha256', $tokenAtual), $this->agora));
+        self::assertNull($usuario->concluirAlteracaoEmail(hash('sha256', str_repeat('c', 64)), $this->agora));
+        self::assertSame(
+            'novo@example.test',
+            $usuario->concluirAlteracaoEmail(hash('sha256', $chaveConclusao), $this->agora)
+        );
         $linha = $this->database->linhaUsuario($usuario->id);
         self::assertSame('novo@example.test', $linha['email']);
+        self::assertNotNull($linha['email_validado_em']);
         self::assertNull($linha['email_pendente']);
         self::assertNull($linha['email_alteracao_expiracao']);
         self::assertSame(1, (int) $linha['auth_version']);
@@ -130,14 +136,13 @@ final class UsuarioPerfilTest extends TestCase
     public function testTokensInvalidosExpiradosEReutilizadosSaoRejeitados(): void
     {
         $usuario = $this->novoUsuario();
-        [$tokenAtual] = $this->iniciarAlteracao($usuario);
-        $hash = hash('sha256', $tokenAtual);
+        [$tokenNovo] = $this->iniciarAlteracao($usuario);
+        $hash = hash('sha256', $tokenNovo);
 
-        self::assertFalse(Usuario::confirmarAlteracaoEmail('invalido', $hash, $this->agora));
-        self::assertFalse(Usuario::confirmarAlteracaoEmail('atual', str_repeat('x', 64), $this->agora));
-        self::assertFalse(Usuario::confirmarAlteracaoEmail('atual', $hash, new DateTimeImmutable('2026-12-01 12:30:00')));
-        self::assertTrue(Usuario::confirmarAlteracaoEmail('atual', $hash, $this->agora));
-        self::assertFalse(Usuario::confirmarAlteracaoEmail('atual', $hash, $this->agora));
+        self::assertFalse(Usuario::confirmarNovoEmail(str_repeat('x', 64), $this->agora));
+        self::assertFalse(Usuario::confirmarNovoEmail($hash, new DateTimeImmutable('2026-12-01 12:30:00')));
+        self::assertTrue(Usuario::confirmarNovoEmail($hash, $this->agora));
+        self::assertFalse(Usuario::confirmarNovoEmail($hash, $this->agora));
     }
 
     public function testRejeitaSenhaIncorretaEmailAtualEDuplicado(): void
@@ -178,6 +183,7 @@ final class UsuarioPerfilTest extends TestCase
             'email_pendente',
             'email_alteracao_token_atual_hash',
             'email_alteracao_token_novo_hash',
+            'email_alteracao_chave_conclusao_hash',
             'email_alteracao_atual_confirmado_em',
             'email_alteracao_novo_confirmado_em',
             'email_alteracao_expiracao',
@@ -196,16 +202,16 @@ final class UsuarioPerfilTest extends TestCase
     /** @return array{string, string} */
     private function iniciarAlteracao(Usuario $usuario): array
     {
-        $tokenAtual = bin2hex(random_bytes(32));
         $tokenNovo = bin2hex(random_bytes(32));
+        $chaveConclusao = bin2hex(random_bytes(32));
         $usuario->iniciarAlteracaoEmail(
             'novo@example.test',
             self::SENHA_ATUAL,
-            hash('sha256', $tokenAtual),
             hash('sha256', $tokenNovo),
+            hash('sha256', $chaveConclusao),
             $this->agora->modify('+30 minutes'),
             $this->agora
         );
-        return [$tokenAtual, $tokenNovo];
+        return [$tokenNovo, $chaveConclusao];
     }
 }

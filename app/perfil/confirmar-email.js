@@ -1,4 +1,3 @@
-const tipo = document.querySelector('#tipo-confirmacao')?.value
 const token = document.querySelector('#token-confirmacao')?.value
 history.replaceState(null, '', './confirmar-email.php')
 
@@ -12,7 +11,7 @@ document.querySelector('#confirmar-email')?.addEventListener('click', async (oco
         'Content-Type': 'application/json',
         'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
       },
-      body: JSON.stringify({ tipo, token })
+      body: JSON.stringify({ token })
     })
     const resposta = await response.json()
     mensagem.textContent = resposta.message
