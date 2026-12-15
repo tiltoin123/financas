@@ -1,6 +1,3 @@
-main >  p { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
-#sair { margin-left: auto; }
-
 :root {
   color-scheme: dark;
 
@@ -180,6 +177,7 @@ tbody tr:hover { background: rgb(255 255 255 / .03); }
 
 td:last-child { text-align: right; white-space: nowrap; }
 td button { padding: .3rem .75rem; font-size: .875rem; }
+#tabela td:last-child button + button { margin-left: .5rem; }
 
 /* ---------- Painel (home) ---------- */
 
@@ -193,6 +191,56 @@ main > section {
   display: flex;
   flex-direction: column;
   gap: .75rem;
+}
+
+.menu-principal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  padding: .45rem;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-grande);
+}
+
+.menu-principal__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.6rem;
+  padding: .55rem .9rem;
+  color: var(--texto);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--raio);
+  font-size: .925rem;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  transition: color .15s, background-color .15s, border-color .15s, transform .05s;
+}
+
+.menu-principal__item:hover {
+  color: var(--texto);
+  background: var(--superficie-2);
+  border-color: var(--borda);
+  text-decoration: none;
+}
+
+.menu-principal__item:active {
+  transform: translateY(1px);
+}
+
+.menu-principal__item--sair {
+  margin-left: auto;
+  color: var(--perigo);
+}
+
+.menu-principal__item--sair:hover {
+  color: #f3a0a7;
+  background: rgb(224 108 117 / .1);
+  border-color: rgb(224 108 117 / .45);
 }
 
 #navegacao {
@@ -287,4 +335,12 @@ dialog::backdrop {
 @media (max-width: 480px) {
   body > button { align-self: stretch; }
   dialog[open] { grid-template-columns: 1fr; }
+
+  .menu-principal__item {
+    flex: 1 1 calc(50% - .5rem);
+  }
+
+  .menu-principal__item--sair {
+    margin-left: 0;
+  }
 }

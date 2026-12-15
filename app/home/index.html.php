@@ -19,12 +19,12 @@ $h = fn(?string $s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'
 <body>
     <main id="painel" data-mes="<?= $h($mesAtual) ?>">
         <h1>Painel</h1>
-        <p>
-            <a href="../lancamento/index.php">Lançamentos</a>
-            <a href="../categoria/index.php">Categorias</a>
-            <a href="../perfil/index.php">Minha conta</a>
-            <a id="sair" href="../logout/index.php">Sair</a>
-        </p>
+        <nav class="menu-principal" aria-label="Navegação principal">
+            <a class="menu-principal__item" href="../lancamento/index.php">Lançamentos</a>
+            <a class="menu-principal__item" href="../categoria/index.php">Categorias</a>
+            <a class="menu-principal__item" href="../perfil/index.php">Minha conta</a>
+            <a class="menu-principal__item menu-principal__item--sair" href="../logout/index.php">Sair</a>
+        </nav>
         <section id="navegacao">
             <button type="button" id="mes-anterior">&larr;</button>
             <strong id="mes-titulo"></strong>
