@@ -15,7 +15,9 @@ $dataBr = fn(?string $d): string => $d ? date('d/m/Y', strtotime($d)) : '—';
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= htmlspecialchars(\Core\Csrf::token(), ENT_QUOTES, 'UTF-8') ?>">
     <title>Lançamentos</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined">
     <link rel="stylesheet" href="./index.css">
+    <link rel="stylesheet" href="../estilos/form-help.css">
 </head>
 
 <body>
@@ -23,7 +25,7 @@ $dataBr = fn(?string $d): string => $d ? date('d/m/Y', strtotime($d)) : '—';
 
     <p><a href="../home/index.php">Voltar</a></p>
 
-    <button type="button" id="nova">Novo lançamento</button>
+    <button type="button" id="nova" title="Cadastre uma receita ou despesa única ou mensal.">Novo lançamento</button>
 
     <?php if (!$lancamentos): ?>
         <p>Nenhum lançamento cadastrado ainda.</p>
@@ -74,34 +76,38 @@ $dataBr = fn(?string $d): string => $d ? date('d/m/Y', strtotime($d)) : '—';
 
     <dialog id="modal" data-hoje="<?= date('Y-m-d') ?>">
         <h2 id="modal-titulo">Novo lançamento</h2>
+        <p class="legenda-obrigatorios"><span class="obrigatorio">*</span> Campos obrigatórios</p>
 
-        <p id="aviso-edicao" hidden>
-            Mudanças em valor, nome e categoria valem só para os meses ainda não fechados.
-            Meses já fechados não são alterados.
-        </p>
+        <div id="aviso-edicao" class="ajuda-info" hidden>
+            <button class="ajuda-info__botao" type="button" aria-label="Informações sobre a edição do lançamento" aria-expanded="false" aria-controls="ajuda-edicao-lancamento" title="Informações sobre a edição"><span class="material-symbols-outlined" aria-hidden="true">info</span></button>
+            <div id="ajuda-edicao-lancamento" class="ajuda-info__balao" role="status">Mudanças em valor, nome e categoria valem só para os meses ainda não fechados. Meses já fechados não são alterados.</div>
+        </div>
 
         <input type="hidden" id="id">
 
         <fieldset>
-            <legend>Tipo</legend>
-            <label><input type="radio" name="tipo" value="despesa"> Despesa</label>
-            <label><input type="radio" name="tipo" value="receita"> Receita</label>
+            <legend>Tipo <span class="obrigatorio" aria-hidden="true">*</span></legend>
+            <label><input type="radio" name="tipo" value="despesa" title="Saída de dinheiro"> Despesa</label>
+            <label><input type="radio" name="tipo" value="receita" title="Entrada de dinheiro"> Receita</label>
         </fieldset>
 
-        <label>Nome
-            <input type="text" id="nome" maxlength="150" required>
+        <label><span class="rotulo-campo">Nome <span class="obrigatorio" aria-hidden="true">*</span></span>
+            <input type="text" id="nome" maxlength="150" placeholder="Ex.: Aluguel ou Salário"
+                title="Use um nome curto para identificar o lançamento." required>
         </label>
 
         <label>Descrição
-            <input type="text" id="descricao" maxlength="255">
+            <input type="text" id="descricao" maxlength="255" placeholder="Detalhes adicionais"
+                title="Informação complementar exibida como dica na linha do painel.">
         </label>
 
-        <label>Valor (R$)
-            <input type="number" id="valor" step="0.01" min="0.01" max="99999999.99" required>
+        <label><span class="rotulo-campo">Valor (R$) <span class="obrigatorio" aria-hidden="true">*</span></span>
+            <input type="number" id="valor" step="0.01" min="0.01" max="99999999.99"
+                inputmode="decimal" placeholder="0,00" title="Valor entre R$ 0,01 e R$ 99.999.999,99." required>
         </label>
 
         <label>Categoria
-            <select id="categoria_id">
+            <select id="categoria_id" title="Agrupa o lançamento para facilitar organização e relatórios.">
                 <option value="">Sem categoria</option>
                 <?php foreach (['despesa' => 'Despesas', 'receita' => 'Receitas'] as $tipo => $rotulo): ?>
                     <optgroup label="<?= $rotulo ?>">
@@ -115,27 +121,28 @@ $dataBr = fn(?string $d): string => $d ? date('d/m/Y', strtotime($d)) : '—';
             </select>
         </label>
 
-        <label>Repetição
-            <select id="periodicidade">
+        <label><span class="rotulo-campo">Repetição <span class="obrigatorio" aria-hidden="true">*</span></span>
+            <select id="periodicidade" title="Escolha se o lançamento acontece uma vez ou todos os meses.">
                 <option value="unica">Única (acontece uma vez)</option>
                 <option value="mensal">Mensal</option>
             </select>
         </label>
 
-        <label>Data (ou início, se for mensal)
-            <input type="date" id="data_inicio" required>
+        <label><span class="rotulo-campo">Data (ou início, se for mensal) <span class="obrigatorio" aria-hidden="true">*</span></span>
+            <input type="date" id="data_inicio" aria-describedby="ajuda-data-inicio"
+                title="Na repetição mensal, esta data define o início e o dia da recorrência." required>
         </label>
-        <small>Na repetição mensal, o dia do mês é o dia desta data. Se o mês não tiver esse dia (ex.: 31), cai no último dia do mês.</small>
+        <small id="ajuda-data-inicio" class="ajuda-campo">Na repetição mensal, esta data define o dia da cobrança ou recebimento.</small>
 
-        <label id="linha-data-fim">Data final (vazio = sem fim)
-            <input type="date" id="data_fim">
+        <label id="linha-data-fim">Data final
+            <input type="date" id="data_fim" title="Última data da repetição mensal. Deixe vazio para continuar sem prazo final.">
         </label>
 
         <button type="button" id="salvar">Salvar</button>
         <button type="button" id="cancelar">Cancelar</button>
     </dialog>
 
-    <script src="./index.js"></script>
+    <script type="module" src="./index.js"></script>
 </body>
 
 </html>

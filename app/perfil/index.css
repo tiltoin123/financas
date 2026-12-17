@@ -56,7 +56,6 @@ button {
 button:disabled { opacity: .5; cursor: wait; }
 .perigo { color: var(--perigo); background: transparent; border-color: var(--perigo); }
 .pendente { display: grid; gap: .6rem; padding: 1rem; background: var(--superficie-2); border-radius: 9px; }
-.aviso { padding: .8rem; border-left: 4px solid #e5b567; background: var(--superficie-2); border-radius: 9px; }
 small { color: var(--suave); }
 .mensagem { padding: .65rem .8rem; border-radius: 9px; background: var(--superficie-2); }
 .mensagem[data-sucesso="true"] { border-left: 4px solid #71c58b; }

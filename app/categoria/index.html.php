@@ -13,6 +13,7 @@ $h = fn(?string $s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'
     <meta name="csrf-token" content="<?= htmlspecialchars(\Core\Csrf::token(), ENT_QUOTES, 'UTF-8') ?>">
     <title>Categorias</title>
     <link rel="stylesheet" href="./index.css">
+    <link rel="stylesheet" href="../estilos/form-help.css">
 </head>
 
 <body>
@@ -20,7 +21,7 @@ $h = fn(?string $s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'
 
     <p><a href="../home/index.php">Voltar</a></p>
 
-    <button type="button" id="nova">Nova categoria</button>
+    <button type="button" id="nova" title="Crie um agrupamento para organizar receitas ou despesas.">Nova categoria</button>
 
     <?php if (!$categorias): ?>
         <p>Nenhuma categoria cadastrada.</p>
@@ -59,17 +60,19 @@ $h = fn(?string $s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'
 
     <dialog id="modal">
         <h2 id="modal-titulo">Nova categoria</h2>
+        <p class="legenda-obrigatorios"><span class="obrigatorio">*</span> Campos obrigatórios</p>
 
         <input type="hidden" id="id">
 
         <fieldset>
-            <legend>Tipo</legend>
-            <label><input type="radio" name="tipo" value="despesa"> Despesa</label>
-            <label><input type="radio" name="tipo" value="receita"> Receita</label>
+            <legend>Tipo <span class="obrigatorio" aria-hidden="true">*</span></legend>
+            <label><input type="radio" name="tipo" value="despesa" title="Categoria para saídas de dinheiro"> Despesa</label>
+            <label><input type="radio" name="tipo" value="receita" title="Categoria para entradas de dinheiro"> Receita</label>
         </fieldset>
 
-        <label>Nome
-            <input type="text" id="nome" maxlength="100" required>
+        <label><span class="rotulo-campo">Nome <span class="obrigatorio" aria-hidden="true">*</span></span>
+            <input type="text" id="nome" maxlength="100" placeholder="Ex.: Alimentação ou Salário"
+                title="Informe um nome de categoria com até 100 caracteres." required>
         </label>
 
         <button type="button" id="salvar">Salvar</button>

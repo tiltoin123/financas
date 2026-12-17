@@ -1,3 +1,7 @@
+import { inicializarAjudaInfo } from '../funcoes/ajuda-info.js'
+
+inicializarAjudaInfo()
+
 const tokenCsrf = document.querySelector('meta[name="csrf-token"]').content
 let chaveConclusaoEmail = null
 let consultaAlteracaoEmail = null

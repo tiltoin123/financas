@@ -13,7 +13,9 @@ $h = fn(?string $s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= htmlspecialchars(\Core\Csrf::token(), ENT_QUOTES, 'UTF-8') ?>">
     <title>Painel</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined">
     <link rel="stylesheet" href="./index.css">
+    <link rel="stylesheet" href="../estilos/form-help.css">
 </head>
 
 <body>
@@ -26,22 +28,23 @@ $h = fn(?string $s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'
             <a class="menu-principal__item menu-principal__item--sair" href="../logout/index.php">Sair</a>
         </nav>
         <section id="navegacao">
-            <button type="button" id="mes-anterior">&larr;</button>
+            <button type="button" id="mes-anterior" title="Exibir o mês anterior" aria-label="Mês anterior">&larr;</button>
             <strong id="mes-titulo"></strong>
-            <button type="button" id="mes-proximo">&rarr;</button>
-            <button type="button" id="mes-hoje">Mês atual</button>
+            <button type="button" id="mes-proximo" title="Exibir o próximo mês" aria-label="Próximo mês">&rarr;</button>
+            <button type="button" id="mes-hoje" title="Voltar ao mês atual">Mês atual</button>
         </section>
 
         <section id="numeros">
             <div><span>Saldo atual</span> <strong id="saldo-atual">—</strong></div>
-            <div><span>Saldo previsto no fim do mês</span> <strong id="saldo-previsto">—</strong></div>
+            <div title="Estimativa do saldo após considerar todos os lançamentos previstos até o fim do mês."><span>Saldo previsto no fim do mês</span> <strong id="saldo-previsto">—</strong></div>
             <div><span>Receitas do mês</span> <strong id="receitas">—</strong></div>
             <div><span>Despesas do mês</span> <strong id="despesas">—</strong></div>
         </section>
 
         <section id="fechamento">
             <span id="situacao-mes"></span>
-            <button type="button" id="fechar-mes" hidden>Fechar mês</button>
+            <button type="button" id="fechar-mes"
+                title="Consolida os lançamentos previstos deste mês e dos meses anteriores ainda abertos." hidden>Fechar mês</button>
         </section>
 
         <section>
@@ -67,31 +70,38 @@ $h = fn(?string $s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'
 
     <dialog id="modal-ocorrencia">
         <h2>Editar lançamento</h2>
+        <p class="legenda-obrigatorios"><span class="obrigatorio">*</span> Campos obrigatórios</p>
 
-        <p>Este mês já está fechado: ao salvar, os saldos dos meses fechados a partir dele são refeitos.</p>
+        <div class="ajuda-info">
+            <button class="ajuda-info__botao" type="button" aria-label="Informações sobre a edição em mês fechado" aria-expanded="false" aria-controls="ajuda-mes-fechado" title="Informações sobre a edição"><span class="material-symbols-outlined" aria-hidden="true">info</span></button>
+            <div id="ajuda-mes-fechado" class="ajuda-info__balao" role="status">Este mês já está fechado: ao salvar, os saldos dos meses fechados a partir dele são refeitos.</div>
+        </div>
 
         <input type="hidden" id="ocorrencia-id">
 
         <fieldset>
-            <legend>Tipo</legend>
-            <label><input type="radio" name="ocorrencia-tipo" value="despesa"> Despesa</label>
-            <label><input type="radio" name="ocorrencia-tipo" value="receita"> Receita</label>
+            <legend>Tipo <span class="obrigatorio" aria-hidden="true">*</span></legend>
+            <label><input type="radio" name="ocorrencia-tipo" value="despesa" title="Saída de dinheiro"> Despesa</label>
+            <label><input type="radio" name="ocorrencia-tipo" value="receita" title="Entrada de dinheiro"> Receita</label>
         </fieldset>
 
-        <label>Nome
-            <input type="text" id="ocorrencia-nome" maxlength="150" required>
+        <label><span class="rotulo-campo">Nome <span class="obrigatorio" aria-hidden="true">*</span></span>
+            <input type="text" id="ocorrencia-nome" maxlength="150" placeholder="Ex.: Aluguel ou Salário"
+                title="Nome exibido neste mês fechado." required>
         </label>
 
         <label>Descrição
-            <input type="text" id="ocorrencia-descricao" maxlength="255">
+            <input type="text" id="ocorrencia-descricao" maxlength="255" placeholder="Detalhes adicionais"
+                title="Informação complementar desta ocorrência.">
         </label>
 
-        <label>Valor (R$)
-            <input type="number" id="ocorrencia-valor" step="0.01" min="0.01" max="99999999.99" required>
+        <label><span class="rotulo-campo">Valor (R$) <span class="obrigatorio" aria-hidden="true">*</span></span>
+            <input type="number" id="ocorrencia-valor" step="0.01" min="0.01" max="99999999.99"
+                inputmode="decimal" placeholder="0,00" title="Valor entre R$ 0,01 e R$ 99.999.999,99." required>
         </label>
 
         <label>Categoria
-            <select id="ocorrencia-categoria">
+            <select id="ocorrencia-categoria" title="Agrupa esta ocorrência para organização e relatórios.">
                 <option value="">Sem categoria</option>
                 <?php foreach (['despesa' => 'Despesas', 'receita' => 'Receitas'] as $tipo => $rotulo): ?>
                     <optgroup label="<?= $rotulo ?>">
@@ -105,16 +115,17 @@ $h = fn(?string $s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'
             </select>
         </label>
 
-        <label>Data
-            <input type="date" id="ocorrencia-data" required>
+        <label><span class="rotulo-campo">Data <span class="obrigatorio" aria-hidden="true">*</span></span>
+            <input type="date" id="ocorrencia-data" aria-describedby="ajuda-data-ocorrencia"
+                title="A nova data deve permanecer em um mês já fechado." required>
         </label>
-        <small>A data precisa continuar em um mês já fechado.</small>
+        <small id="ajuda-data-ocorrencia" class="ajuda-campo">A data precisa continuar em um mês já fechado.</small>
 
         <button type="button" id="ocorrencia-salvar">Salvar</button>
         <button type="button" id="ocorrencia-cancelar">Cancelar</button>
     </dialog>
 
-    <script src="./index.js"></script>
+    <script type="module" src="./index.js"></script>
 </body>
 
 </html>

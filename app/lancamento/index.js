@@ -1,3 +1,7 @@
+import { fecharAjudaInfo, inicializarAjudaInfo } from '../funcoes/ajuda-info.js'
+
+inicializarAjudaInfo()
+
 const modal = document.querySelector('#modal')
 
 const camposDoFormulario = ['#nome', '#descricao', '#valor', '#data_inicio', '#data_fim']
@@ -11,7 +15,9 @@ const atualizarCampoFim = () => {
 const abrirModal = (r = null) => {
 
   document.querySelector('#modal-titulo').textContent = r ? 'Editar lançamento' : 'Novo lançamento'
-  document.querySelector('#aviso-edicao').hidden = !r
+  const avisoEdicao = document.querySelector('#aviso-edicao')
+  fecharAjudaInfo(avisoEdicao)
+  avisoEdicao.hidden = !r
 
   document.querySelector('#id').value = r?.id ?? ''
   document.querySelector('#nome').value = r?.nome ?? ''

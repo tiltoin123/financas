@@ -6,6 +6,7 @@
     <meta name="referrer" content="no-referrer">
     <meta name="csrf-token" content="<?= htmlspecialchars(\Core\Csrf::token(), ENT_QUOTES, 'UTF-8') ?>">
     <link rel="stylesheet" href="./index.css">
+    <link rel="stylesheet" href="../estilos/form-help.css">
     <title>Redefinir senha</title>
 </head>
 <body>
@@ -14,20 +15,23 @@
 
         <?php if ($tokenValido): ?>
             <p>Informe e confirme sua nova senha.</p>
+            <p class="legenda-obrigatorios"><span class="obrigatorio">*</span> Campos obrigatórios</p>
             <input id="token-redefinicao" type="hidden" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
             <div class="campo">
                 <label for="nova-senha">
-                    Nova senha
-                    <input id="nova-senha" type="password" autocomplete="new-password">
+                    <span class="rotulo-campo">Nova senha <span class="obrigatorio" aria-hidden="true">*</span></span>
+                    <input id="nova-senha" type="password" minlength="8" autocomplete="new-password"
+                        aria-describedby="ajuda-nova-senha" title="Crie uma nova senha forte." required>
                 </label>
             </div>
             <div class="campo">
                 <label for="confirmacao-senha">
-                    Confirme a nova senha
-                    <input id="confirmacao-senha" type="password" autocomplete="new-password">
+                    <span class="rotulo-campo">Confirme a nova senha <span class="obrigatorio" aria-hidden="true">*</span></span>
+                    <input id="confirmacao-senha" type="password" minlength="8" autocomplete="new-password"
+                        aria-describedby="ajuda-nova-senha" title="Repita exatamente a nova senha." required>
                 </label>
             </div>
-            <small>A senha deve ter ao menos 8 caracteres, com maiúscula, minúscula, número e caractere especial.</small>
+            <small id="ajuda-nova-senha" class="ajuda-campo">A senha deve ter ao menos 8 caracteres, com maiúscula, minúscula, número e caractere especial.</small>
             <button id="salvar-nova-senha" type="button">Redefinir senha</button>
             <p id="mensagem-redefinicao" role="status" hidden></p>
         <?php else: ?>

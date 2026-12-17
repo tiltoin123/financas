@@ -1,3 +1,7 @@
+import { fecharAjudaInfo, inicializarAjudaInfo } from '../funcoes/ajuda-info.js'
+
+inicializarAjudaInfo()
+
 const painel = document.querySelector('#painel')
 const modalOcorrencia = document.querySelector('#modal-ocorrencia')
 
@@ -176,6 +180,8 @@ const apagar = async (l) => {
 // ---------- Modal da ocorrência (mês fechado) ----------
 
 const abrirModalOcorrencia = (l) => {
+
+  fecharAjudaInfo(document.querySelector('#modal-ocorrencia .ajuda-info'))
 
   document.querySelector('#ocorrencia-id').value = l.ocorrenciaId
   document.querySelector('#ocorrencia-nome').value = l.nome
