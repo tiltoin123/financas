@@ -11,7 +11,12 @@
     },
     "scripts": {
         "test": "php -d phar.require_hash=1 tools/phpunit.phar",
-        "test:unit": "php -d phar.require_hash=1 tools/phpunit.phar --testsuite unit"
+        "test:unit": "php -d phar.require_hash=1 tools/phpunit.phar --testsuite unit",
+        "test:browser": "php tests/Browser/run.php",
+        "test:all": [
+            "@test",
+            "@test:browser"
+        ]
     },
     "config": {
         "sort-packages": true

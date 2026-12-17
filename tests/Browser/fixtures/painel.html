@@ -1,0 +1,18 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="csrf-token" content="teste"></head>
+<body data-teste="executando">
+<main id="painel" data-mes="2026-12"><button id="mes-anterior"></button><strong id="mes-titulo"></strong><button id="mes-proximo"></button><button id="mes-hoje"></button><strong id="saldo-atual"></strong><strong id="saldo-previsto"></strong><strong id="receitas"></strong><strong id="despesas"></strong><span id="situacao-mes"></span><button id="fechar-mes"></button><p id="lista-vazia"></p><table id="tabela"><tbody id="lancamentos"></tbody></table></main>
+<dialog id="modal-ocorrencia"><div class="ajuda-info"><button class="ajuda-info__botao" aria-expanded="false" aria-controls="ajuda-painel"></button><div id="ajuda-painel" class="ajuda-info__balao"></div></div><input id="ocorrencia-id"><input id="ocorrencia-nome"><input id="ocorrencia-descricao"><input id="ocorrencia-valor"><select id="ocorrencia-categoria"><option value="1">Moradia</option></select><input id="ocorrencia-data"><input type="radio" name="ocorrencia-tipo" value="despesa"><input type="radio" name="ocorrencia-tipo" value="receita"><button id="ocorrencia-salvar"></button><button id="ocorrencia-cancelar"></button></dialog>
+<script type="module">
+const erros = []
+window.alert = mensagem => erros.push(String(mensagem))
+window.confirm = () => false
+window.fetch = async () => ({json: async () => ({success: true, saldoAtual: 1000, dados: {minimo: '2026-11', maximo: '2027-01', saldoPrevisto: 900, receitas: 1200, despesas: -300, fechado: true, pendentes: [], lancamentos: [{origem: 'ocorrencia', ocorrenciaId: 9, lancamentoId: 3, nome: 'Aluguel', descricao: 'Casa', valor: -300, tipo: 'despesa', categoria: 'Moradia', categoriaId: 1, data: '2026-12-10', realizado: true}]}})})
+window.addEventListener('error', e => erros.push(e.message))
+await import('../../../app/home/index.js')
+await new Promise(resolve => setTimeout(resolve, 100))
+const renderizou = document.querySelectorAll('#lancamentos tr').length === 1 && document.querySelector('#situacao-mes').textContent === 'Mês fechado'
+document.querySelector('#lancamentos tr button').click()
+const editou = document.querySelector('#modal-ocorrencia').open && document.querySelector('#ocorrencia-nome').value === 'Aluguel'
+document.querySelector('#ocorrencia-cancelar').click()
+document.body.dataset.teste = renderizou && editou && !document.querySelector('#modal-ocorrencia').open && erros.length === 0 ? 'ok' : 'falhou'
+</script></body></html>

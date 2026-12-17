@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="csrf-token" content="token-teste">
+  <link rel="stylesheet" href="../../../app/estilos/form-help.css">
+  <title>Regressão de lançamentos</title>
+  <style>
+    :root {
+      --destaque: #5b9cf5;
+      --superficie-2: #2f3541;
+      --texto: #d7dae0;
+      --suave: #9aa1ad;
+      --perigo: #e06c75;
+    }
+
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body data-teste="executando">
+  <button type="button" id="nova">Novo lançamento</button>
+  <button type="button" class="editar"
+    data-id="7"
+    data-tipo="despesa"
+    data-nome="Aluguel"
+    data-descricao="Apartamento"
+    data-valor="1500.00"
+    data-categoria-id="2"
+    data-periodicidade="mensal"
+    data-data-inicio="2026-12-10"
+    data-data-fim="2027-12-10">Editar</button>
+  <button type="button" class="excluir" data-id="7">Apagar</button>
+
+  <div id="ajuda-secundaria" class="ajuda-info">
+    <button class="ajuda-info__botao" type="button" aria-expanded="false" aria-controls="balao-secundario">Info secundária</button>
+    <div id="balao-secundario" class="ajuda-info__balao">Segunda dica</div>
+  </div>
+
+  <dialog id="modal" data-hoje="2026-12-17">
+    <h2 id="modal-titulo">Novo lançamento</h2>
+
+    <div id="aviso-edicao" class="ajuda-info" hidden>
+      <button class="ajuda-info__botao" type="button" aria-expanded="false" aria-controls="ajuda-edicao-lancamento">Info</button>
+      <div id="ajuda-edicao-lancamento" class="ajuda-info__balao">Dica da edição</div>
+    </div>
+
+    <input type="hidden" id="id">
+    <label><input type="radio" name="tipo" value="despesa"> Despesa</label>
+    <label><input type="radio" name="tipo" value="receita"> Receita</label>
+    <input id="nome" required>
+    <input id="descricao">
+    <input id="valor" required>
+    <select id="categoria_id">
+      <option value="">Sem categoria</option>
+      <option value="2">Moradia</option>
+    </select>
+    <select id="periodicidade">
+      <option value="unica">Única</option>
+      <option value="mensal">Mensal</option>
+    </select>
+    <input id="data_inicio" required>
+    <label id="linha-data-fim">Data final <input id="data_fim"></label>
+    <button type="button" id="salvar">Salvar</button>
+    <button type="button" id="cancelar">Cancelar</button>
+  </dialog>
+
+  <pre id="resultado">O teste ainda não terminou.</pre>
+
+  <script type="module">
+    const erros = []
+    const esperar = (milissegundos) => new Promise((resolver) => setTimeout(resolver, milissegundos))
+    const registrarErro = (erro) => erros.push(String(erro?.message ?? erro))
+    const consoleErrorOriginal = console.error.bind(console)
+
+    console.error = (...argumentos) => {
+      registrarErro(argumentos.map((argumento) => String(argumento?.message ?? argumento)).join(' '))
+      consoleErrorOriginal(...argumentos)
+    }
+
+    window.addEventListener('error', (evento) => registrarErro(evento.error ?? evento.message))
+    window.addEventListener('unhandledrejection', (evento) => registrarErro(evento.reason))
+
+    const verificacoes = {}
+
+    try {
+      await import('../../../app/lancamento/index.js')
+
+      verificacoes.cssCarregado = [...document.styleSheets]
+        .some((folha) => folha.href?.endsWith('/app/estilos/form-help.css'))
+
+      document.querySelector('.editar').click()
+
+      const modal = document.querySelector('#modal')
+      const avisoEdicao = document.querySelector('#aviso-edicao')
+      const botaoAjuda = avisoEdicao.querySelector('.ajuda-info__botao')
+      const balaoAjuda = avisoEdicao.querySelector('.ajuda-info__balao')
+
+      verificacoes.editarAbriu = modal.open
+      verificacoes.editarPreencheu = document.querySelector('#id').value === '7'
+        && document.querySelector('#nome').value === 'Aluguel'
+        && document.querySelector('#descricao').value === 'Apartamento'
+        && document.querySelector('#valor').value === '1500.00'
+        && document.querySelector('#categoria_id').value === '2'
+        && document.querySelector('#periodicidade').value === 'mensal'
+        && document.querySelector('#data_inicio').value === '2026-12-10'
+        && document.querySelector('#data_fim').value === '2027-12-10'
+        && document.querySelector('input[name="tipo"][value="despesa"]').checked
+        && avisoEdicao.hidden === false
+        && document.querySelector('#linha-data-fim').hidden === false
+
+      document.querySelector('#periodicidade').value = 'unica'
+      document.querySelector('#periodicidade').dispatchEvent(new Event('change'))
+      verificacoes.unicaOcultaDataFinal = document.querySelector('#linha-data-fim').hidden === true
+
+      document.querySelector('#periodicidade').value = 'mensal'
+      document.querySelector('#periodicidade').dispatchEvent(new Event('change'))
+      verificacoes.mensalExibeDataFinal = document.querySelector('#linha-data-fim').hidden === false
+
+      botaoAjuda.click()
+      verificacoes.dicaAbriu = balaoAjuda.classList.contains('ajuda-info__balao--visivel')
+        && botaoAjuda.getAttribute('aria-expanded') === 'true'
+
+      await esperar(2500)
+      botaoAjuda.click()
+      await esperar(3000)
+      verificacoes.novoCliqueReiniciaTempo = balaoAjuda.classList.contains('ajuda-info__balao--visivel')
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      verificacoes.escapeFechaDica = !balaoAjuda.classList.contains('ajuda-info__balao--visivel')
+
+      botaoAjuda.click()
+      document.querySelector('#ajuda-secundaria .ajuda-info__botao').click()
+      verificacoes.somenteUmaDicaAberta = !balaoAjuda.classList.contains('ajuda-info__balao--visivel')
+        && document.querySelector('#balao-secundario').classList.contains('ajuda-info__balao--visivel')
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      botaoAjuda.click()
+      await esperar(5200)
+      verificacoes.dicaFechaEmCincoSegundos = !balaoAjuda.classList.contains('ajuda-info__balao--visivel')
+        && botaoAjuda.getAttribute('aria-expanded') === 'false'
+
+      document.querySelector('#cancelar').click()
+      verificacoes.cancelarFechaModal = modal.open === false
+
+      document.querySelector('#nova').click()
+      verificacoes.novoAbriu = modal.open
+      verificacoes.novoLimpouFormulario = document.querySelector('#id').value === ''
+        && document.querySelector('#nome').value === ''
+        && document.querySelector('#descricao').value === ''
+        && document.querySelector('#valor').value === ''
+        && document.querySelector('#categoria_id').value === ''
+        && document.querySelector('#periodicidade').value === 'unica'
+        && document.querySelector('#data_inicio').value === '2026-12-17'
+        && document.querySelector('#data_fim').value === ''
+        && document.querySelector('input[name="tipo"][value="despesa"]').checked
+        && avisoEdicao.hidden === true
+        && document.querySelector('#linha-data-fim').hidden === true
+    } catch (erro) {
+      registrarErro(erro)
+    }
+
+    verificacoes.semErrosJavaScript = erros.length === 0
+    const sucesso = Object.values(verificacoes).every(Boolean)
+    const resultado = { verificacoes, erros, sucesso }
+
+    document.querySelector('#resultado').textContent = JSON.stringify(resultado)
+    document.body.dataset.teste = sucesso ? 'ok' : 'falhou'
+  </script>
+</body>
+</html>

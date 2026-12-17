@@ -1,0 +1,16 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="csrf-token" content="teste"></head>
+<body data-teste="executando">
+<main id="painel" data-mes="2026-12"><button id="mes-anterior"></button><strong id="mes-titulo"></strong><button id="mes-proximo"></button><button id="mes-hoje"></button><strong id="saldo-atual"></strong><strong id="saldo-previsto"></strong><strong id="receitas"></strong><strong id="despesas"></strong><span id="situacao-mes"></span><button id="fechar-mes"></button><p id="lista-vazia"></p><table id="tabela"><tbody id="lancamentos"></tbody></table></main>
+<dialog id="modal-ocorrencia"><div class="ajuda-info"><button class="ajuda-info__botao" aria-expanded="false" aria-controls="ajuda-ocorrencia"></button><div id="ajuda-ocorrencia" class="ajuda-info__balao"></div></div><input id="ocorrencia-id"><input id="ocorrencia-nome"><input id="ocorrencia-descricao"><input id="ocorrencia-valor"><select id="ocorrencia-categoria"><option value="1">Moradia</option></select><input id="ocorrencia-data"><input type="radio" name="ocorrencia-tipo" value="despesa"><input type="radio" name="ocorrencia-tipo" value="receita"><button id="ocorrencia-salvar"></button><button id="ocorrencia-cancelar"></button></dialog>
+<script type="module">
+const erros = []
+window.alert = mensagem => erros.push(String(mensagem))
+window.confirm = () => false
+window.fetch = async () => ({json: async () => ({success: true, saldoAtual: 500, dados: {minimo: '2026-12', maximo: '2026-12', saldoPrevisto: 500, receitas: 500, despesas: 0, fechado: false, pendentes: ['2026-12'], lancamentos: []}})})
+window.addEventListener('error', e => erros.push(e.message))
+await import('../../../app/ocorrencia/index.js')
+await new Promise(resolve => setTimeout(resolve, 100))
+const vazio = document.querySelector('#lista-vazia').hidden === false && document.querySelector('#tabela').hidden === true
+const limites = document.querySelector('#mes-anterior').disabled && document.querySelector('#mes-proximo').disabled
+document.body.dataset.teste = vazio && limites && document.querySelector('#situacao-mes').textContent === 'Mês aberto' && erros.length === 0 ? 'ok' : 'falhou'
+</script></body></html>

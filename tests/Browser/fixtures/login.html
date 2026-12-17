@@ -1,0 +1,30 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="csrf-token" content="teste"></head>
+<body data-teste="executando">
+<input id="email"><input id="senha"><button id="logar">Entrar</button><button id="esqueci-senha">Esqueci</button>
+<p id="mensagem-login" hidden></p>
+<script>
+const chamadas = []
+window.alert = mensagem => chamadas.push({ alert: mensagem })
+window.fetch = async (url, opcoes) => {
+  chamadas.push({ url: String(url), opcoes })
+  return { json: async () => String(url).includes('solicitar')
+    ? { success: true, message: 'Solicitação processada.' }
+    : { success: false, message: 'Usuário ou senha incorretos.' } }
+}
+</script>
+<script src="../../../app/login/index.js"></script>
+<script>
+setTimeout(async () => {
+  document.querySelector('#logar').click()
+  const validouVazios = chamadas[0]?.alert === 'Preencha todos os campos'
+  document.querySelector('#email').value = 'teste@example.test'
+  document.querySelector('#senha').value = 'errada'
+  document.querySelector('#logar').click()
+  await new Promise(resolve => setTimeout(resolve, 20))
+  const exibiuFalha = document.querySelector('#mensagem-login').textContent === 'Usuário ou senha incorretos.'
+  document.querySelector('#esqueci-senha').click()
+  await new Promise(resolve => setTimeout(resolve, 20))
+  const redefinicao = document.querySelector('#mensagem-login').textContent === 'Solicitação processada.'
+  document.body.dataset.teste = validouVazios && exibiuFalha && redefinicao ? 'ok' : 'falhou'
+}, 0)
+</script></body></html>

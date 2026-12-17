@@ -1,0 +1,21 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="csrf-token" content="teste"></head>
+<body data-teste="executando">
+<input id="nome" required><button id="salvar-nome"></button><p id="mensagem-nome" hidden></p>
+<input id="senha-atual"><input id="nova-senha"><input id="confirmacao-senha"><button id="alterar-senha"></button><p id="mensagem-senha" hidden></p>
+<input id="novo-email"><input id="confirmacao-email"><input id="senha-email"><button id="alterar-email"></button><p id="mensagem-email" hidden></p>
+<div class="ajuda-info"><button class="ajuda-info__botao" aria-expanded="false" aria-controls="ajuda-perfil"></button><div id="ajuda-perfil" class="ajuda-info__balao"></div></div>
+<script type="module">
+const chamadas = []
+window.fetch = async (url, opcoes) => { chamadas.push({url: String(url), opcoes}); return {json: async () => ({success: false, message: 'Sessão expirada. Recarregue a página.'})} }
+await import('../../../app/perfil/index.js')
+document.querySelector('#nova-senha').value = 'Nova@123'
+document.querySelector('#confirmacao-senha').value = 'Diferente@123'
+document.querySelector('#senha-atual').value = 'Senha@123'
+document.querySelector('#alterar-senha').click()
+const validouSenha = document.querySelector('#mensagem-senha').textContent === 'As senhas informadas não são iguais.' && chamadas.length === 0
+document.querySelector('#nome').value = 'Usuário Teste'
+document.querySelector('#salvar-nome').click()
+await new Promise(resolve => setTimeout(resolve, 30))
+const sessao = document.querySelector('#mensagem-nome').textContent === 'Sessão expirada. Recarregue a página.' && document.querySelector('#mensagem-nome').dataset.sucesso === 'false'
+document.body.dataset.teste = validouSenha && sessao && chamadas[0]?.url === './salvar-nome.php' ? 'ok' : 'falhou'
+</script></body></html>
